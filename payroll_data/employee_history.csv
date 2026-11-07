@@ -8,3 +8,32 @@ timestamp,employee,action,field,old_value,new_value,note
 2026-10-03 19:07:07,Natalie,update,entry_end,,2026-10-02,Closed by new version starting 2026-10-03: no reason given
 2026-10-03 19:07:07,Natalie,create_version,entry_start,,2026-10-03,New version: no reason given
 2026-10-10 11:52:42,"Lau Wai Nai, Willy",create_version,entry_start,,2026-08-01,New version: no reason given
+2026-11-04 20:57:23,Jhonna,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 20:57:53,Lisa,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 20:58:15,Pujiati,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 20:59:00,jhaz,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 20:59:20,louis,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 20:59:47,maya,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 21:00:01,丽,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-04 21:00:23,俊,create,ALL,,import_v3,New employee created from WeChat import
+2026-11-07 15:27:23,Angie,update,entry_end,,2026-11-06,Closed by new version starting 2026-11-07: no reason given
+2026-11-07 15:27:23,Angie,create_version,entry_start,,2026-11-07,New version: no reason given
+2026-11-07 15:44:57,Angie,create_version,entry_start,,2026-10-01,New version: no reason given
+2026-11-07 15:48:29,Cherly,update,entry_end,,2026-08-31,Closed by new version starting 2026-09-01: no reason given
+2026-11-07 15:48:29,Cherly,create_version,entry_start,,2026-09-01,New version: no reason given
+2026-11-07 15:49:58,Natalie,update,outstanding_hours,0.0,7.0,"Saved month 2026-10: shortfall 7.0, deducted 0.0h"
+2026-11-07 15:50:50,Pujiati,update,change_reason,created from WeChat import,,Edit of version starting 2026-08-01
+2026-11-07 15:50:50,Pujiati,update,basic_monthly,75.0,0.0,Edit of version starting 2026-08-01
+2026-11-07 15:50:50,Pujiati,update,hourly_rate,0.0,75.0,Edit of version starting 2026-08-01
+2026-11-07 15:52:58,jhaz,update,change_reason,created from WeChat import,,Edit of version starting 2026-09-01
+2026-11-07 15:52:58,jhaz,update,basic_monthly,75.0,0.0,Edit of version starting 2026-09-01
+2026-11-07 15:52:58,jhaz,update,hourly_rate,0.0,75.0,Edit of version starting 2026-09-01
+2026-11-07 15:53:49,maya,create_version,entry_start,,2026-08-01,New version: no reason given
+2026-11-07 15:55:01,maya,update,change_reason,created from WeChat import,,Edit of version starting 2026-09-01
+2026-11-07 15:55:01,maya,update,basic_monthly,80.0,0.0,Edit of version starting 2026-09-01
+2026-11-07 15:55:01,maya,update,hourly_rate,0.0,80.0,Edit of version starting 2026-09-01
+2026-11-07 15:57:24,Lisa,update,change_reason,created from WeChat import,,Edit of version starting 2026-07-01
+2026-11-07 15:57:24,Lisa,update,work_pattern,5-day,5.5-day,Edit of version starting 2026-07-01
+2026-11-07 15:59:05,丽,create_version,entry_start,,2026-10-01,New version: no reason given
+2026-11-07 16:07:58,Cherly,create_version,entry_start,,2026-08-01,New version: no reason given
+2026-11-07 16:08:57,Cherly,update,travel_subsidy,0.0,400.0,Edit of version starting 2026-09-01

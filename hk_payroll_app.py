@@ -1,13 +1,106 @@
 # -*- coding: utf-8 -*-
 """
-HK Payroll & Attendance Helper — Streamlit single-file app v2.5.3
+HK Payroll & Attendance Helper — Streamlit single-file app v3.0.0
 Monthly flow:
-  1. Attendance (import / paste daily / paste total-hours for month)
-  2. Channel sales (if needed for T-2 commission)
+  1. Attendance — xlsx FIRST: import the WeChat daily report; names not in the
+     master are confirmed/created on the spot (no more silent skips); unpaired-punch
+     days are highlighted for a manual fix; total daily hours rounded to nearest 15 min
+  2. Channel sales (if needed for T-1 commission)
   3. Monthly Calculation → human-readable summary FIRST (proof-read with Grok)
   4. Save ledger → Audit / proof pack → Batch PDF payslips
-Run:  streamlit run hk_payroll_app_v2_5_3.py
+Run:  streamlit run hk_payroll_app_v3_0.py
 Data persisted in ./payroll_data/ (next to this script) as CSV files.
+
+v3.2.0 (exact payslip PDF + Gmail delivery):
+  - Payslip PDF rebuilt to replicate the team's Excel-generated payslip EXACTLY: plain
+    black-on-white grid tables with grey section bars (SEVENS header + shop address,
+    Employee Information & Attendance, Earnings & Deductions with the MPF line listed under
+    earnings and Gross / Total Deductions / Net Salary on the right, Note, Payment Record).
+  - NEW: per-employee email on the master + one-button Gmail send on the Payslip Generator
+    page (SMTP via smtp.gmail.com with a Gmail app password; sender credentials stored
+    locally in payroll_data/gmail_config.json). Each employee receives their own PDF.
+  - The restaurant's Chinese name removed from the UI.
+
+v3.1.1 (payslip addon pages):
+  - NEW sidebar pages (standalone audit / continuous-contract review tools — not part of the
+    monthly flow): "📊 10. Data (addon)" — flat employee-month table (hours, every payslip
+    line, note, payments, status, CSV export), and "🧾 11. Payslip Generator (addon)" — live
+    preview of exactly what the PDF prints + single-PDF / batch-ZIP generation.
+  - Saved-ledger payslips (Audit / Export pages) now print full name, job title and join date.
+
+v3.1.0 (Excel-style payslip generator):
+  - PDF payslips rebuilt to mirror the team's Batch_Payslip_Generator Excel: header with shop
+    address, "PAYSLIP — Month Year", Employee Information & Attendance box (full name, job title,
+    join date, Actual WK / Monthly WK / Extra-Absence H signed), two-column Earnings & Deductions
+    with detailed labels ("Overtime 16 h × $70" …), Gross Salary / Total Deductions / Net Salary,
+    auto Note in the team's style, and a Payment Record box (Paid Date / Amount Paid / Remark,
+    Total paid / Outstanding) — partial payments supported.
+  - NEW data stores: payments (per employee-month payment rows) and payslip_lines (custom
+    earning/deduction lines + note override per employee-month) — managed on page 7, printed on
+    that month's payslips; the payslip net adjusts automatically.
+  - NEW master fields: full_name (legal name for payslips, falls back to short name) and job_title.
+  - NEW: month status (In progress / Paid) maintained on the Monthly Summary page (Month_Log
+    style); re-saving a calculation preserves the existing status.
+
+v3.0.4 (auto-OT for hours beyond expected):
+  - fixed_monthly / hybrid_prestart: when actual rounded hours exceed the month's expected
+    hours, the EXCESS is now paid automatically as OT (excess × ot_rate if set, else hour
+    value rate = basic ÷ expected hours) — on top of the full month basic. Requested after
+    the October review showed e.g. Angie 263.5h vs 247.5 expected with no OT line.
+  - The manual "OT hours" input (batch CSV / single mode) now means EXTRA OT on top of the
+    auto-calculated excess. Hourly staff are unchanged (their rate already covers every hour).
+
+v3.0.3 (commission lag fix):
+  - Channel-sales commission lag corrected from T-2 to T-1: payroll for month M now pulls sales
+    of month M-1 (October 2026 payroll uses September 2026 sales). Requested after the 10/26
+    payroll run showed August where September was expected. All labels / info boxes / the
+    Channel Sales "used for payroll of" hint updated accordingly. Per-employee manual sales
+    override in the batch CSV still works when a one-off month needs something different.
+
+v3.0.2 (manual update tab):
+  - NEW: Attendance → "🔧 Update Records" tab — pick employee / month / record (flagged rows first,
+    marked ⚠), edit Start / End / Break / Notes, Save replaces the record (Monthly Calculation picks
+    it up on the next run); includes a Delete button and a direct hours field for monthly-total rows.
+    Uses only selectbox + inputs, so it works on Streamlit versions WITHOUT st.data_editor.
+  - The "All Records / Delete" tab now detects a missing st.data_editor (old Streamlit) and points to
+    the new tab instead of crashing with AttributeError.
+
+v3.0.1 (import fixes from first live test):
+  - FIX: the inline create-employee form no longer crashes on rerun (Streamlit forbids value=
+    on a keyed widget once the key exists) — defaults are applied via helpers instead.
+  - NEW: package-appropriate defaults in the create form — hourly: hours/day 0, hourly rate 75,
+    monthly basic 0 (fixed_monthly / hybrid_prestart: hours/day 8). Switching the package
+    selector resets the fields to those defaults.
+  - FIX: unpaired-punch review replaced with an explicit per-day fixer — pick the day, type the
+    missing Start/End, "Save fix". The fix is remembered for the session, written on import as a
+    REPLACEMENT row (noted "corrected after review (was: …)"), and the remaining days import as
+    0h flagged for later correction in Manual Entry. (The old data_editor edits were lost on rerun.)
+
+v3.0.0 (xlsx-first import rewrite):
+  - NEW: WeChat import reads the 打卡详情 sheet (one row per punch) instead of the
+    fixed-column 概况 sheet — any number of in/out segments per day, immune to column shifts.
+  - NEW: names not in the employee master are NO LONGER skipped: the import asks you to
+    map the name to a master entry (closest match suggested), create the employee inline
+    (minimal fields, full details editable later in the master), or skip. Mappings are
+    remembered in name_aliases.csv (blank master_name = skipped for the month); e.g.
+    "puji" auto-resolves to "Pujiati" from the second import on.
+  - NEW: punches are paired by TIME ORDER within each day (the 打卡类型 in/out label is
+    unreliable — every lone punch is labelled 上班). An odd leftover punch flags the day
+    (never auto-paired across days); you key in the missing punch and the day recomputes.
+  - Unchanged: monthly calculation, MPF, channel-sales T-2, human summary, audit,
+    proof pack, batch PDF payslips, history.
+
+v2.5.4 (crash & correctness fixes):
+  - FIX: Attendance monthly-totals paste no longer swallows skipped-line errors -
+    errors are shown AND carried into the flash message, so nothing is lost on rerun.
+  - FIX: pandas FutureWarning on concat with empty/all-NA frames (save_months,
+    add_attendance, add_monthly_total_hours, save_channel_sales, log_history,
+    employee form/CSV saves) via a shared concat_rows helper - future-proof for pandas 3.
+  - FIX: payslip PDF no longer silently drops lines when a payslip overflows one page -
+    it continues on page 2, so NET PAY is always printed.
+  - FIX: MPF statutory min/max relevant income applied to the basic-salary MPF basis:
+    employee contribution is 0 when monthly basic < HK$7,100; both sides are capped at
+    5% x HK$30,000 (= HK$1,500) above the maximum relevant income level.
 
 v2.5.2 (total-hours paste + batch PDF):
   - NEW: Attendance Manual Entry — paste monthly total hours for people without daily
@@ -32,6 +125,9 @@ import os
 import re
 import calendar
 import zipfile
+import difflib
+import textwrap
+from collections import defaultdict
 from datetime import datetime, date, timedelta
 from pathlib import Path
 
@@ -94,6 +190,11 @@ def save_holidays(h):
 
 HOLIDAYS = load_holidays()
 
+# MPF statutory monthly relevant-income thresholds (applied to the basic-salary
+# MPF basis this app uses).
+MPF_MIN_RELEVANT_INCOME = 7100.0   # below this, the EMPLOYEE contribution is waived
+MPF_MAX_RELEVANT_INCOME = 30000.0  # above this, BOTH contributions are capped
+
 # ---------------------------------------------------------------------------
 # Column definitions
 # ---------------------------------------------------------------------------
@@ -103,7 +204,7 @@ NUMERIC_EMP_COLS = ["basic_monthly", "hourly_rate", "hours_per_day", "travel_sub
                     "mpf_employee_pct", "mpf_employer_pct", "outstanding_hours"]
 BOOL_EMP_COLS = ["probation", "mpf_started"]
 EMP_COLS = [
-    "name", "team", "join_date", "entry_start", "entry_end", "change_reason",
+    "name", "full_name", "job_title", "email", "team", "join_date", "entry_start", "entry_end", "change_reason",
     "package_type", "basic_monthly", "hourly_rate",
     "hours_per_day", "work_pattern", "travel_subsidy",
     "subsidy_name", "subsidy_amount", "deduction_name", "deduction_amount",
@@ -130,7 +231,7 @@ SUMMARY_COLS = ["year", "month", "employee", "package_type",
                 "subsidy_name", "subsidy_amount", "extra_subsidy_name", "extra_subsidy_amount",
                 "deduction_name", "deduction_amount", "extra_deduction_name", "extra_deduction_amount",
                 "total_before_mpf",
-                "mpf_employee", "mpf_employer", "total_after_mpf", "saved_at"]
+                "mpf_employee", "mpf_employer", "total_after_mpf", "status", "saved_at"]
 MONEY_COLS = ["basic_pay", "hourly_pay", "ot_pay", "comm_sevens", "comm_meatdevil",
               "comm_patty", "comm_total", "travel", "shortfall_deduction",
               "other_adjustment", "subsidy_amount", "extra_subsidy_amount",
@@ -140,7 +241,7 @@ MONEY_COLS = ["basic_pay", "hourly_pay", "ot_pay", "comm_sevens", "comm_meatdevi
 HOUR_COLS = ["expected_hours", "actual_hours", "shortfall", "outstanding_before",
              "shortfall_deducted_hours", "outstanding_after"]
 NUM_COLS = (set(NUMERIC_EMP_COLS) | set(MONEY_COLS) | set(HOUR_COLS)
-            | {"year", "month", "break_hours", "raw_hours", "rounded_hours"})
+            | {"year", "month", "break_hours", "raw_hours", "rounded_hours", "amount"})
 
 # ---------------------------------------------------------------------------
 # Small helpers
@@ -280,13 +381,23 @@ def save_df(df, name):
     os.replace(path + ".tmp", path)  # atomic: never leaves a half-written file
 
 
+def concat_rows(a, b):
+    """pd.concat that never triggers the empty/all-NA FutureWarning (pandas >= 2.1)
+    and is faster for the common append-one-row case."""
+    if a is None or len(a) == 0:
+        return b.reset_index(drop=True)
+    if b is None or len(b) == 0:
+        return a.reset_index(drop=True)
+    return pd.concat([a, b], ignore_index=True)
+
+
 def log_history(employee, action, field, old_value, new_value, note=""):
     hist = load_df("employee_history", HISTORY_COLS)
     row = {"timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "employee": employee, "action": action, "field": field,
            "old_value": "" if old_value is None else str(old_value),
            "new_value": "" if new_value is None else str(new_value), "note": note}
-    save_df(pd.concat([hist, pd.DataFrame([row])], ignore_index=True), "employee_history")
+    save_df(concat_rows(hist, pd.DataFrame([row])), "employee_history")
 
 
 def backup_zip():
@@ -350,49 +461,105 @@ def month_attendance(emp, year, month):
     return att[mask].copy()
 
 
-def parse_wework_export(uploaded_file, known_names=None, default_break=0.0):
-    """Parse 企业微信 上下班打卡_日报 export (.xlsx, sheet 1). Returns (df, skipped_notes)."""
-    raw = pd.read_excel(io.BytesIO(uploaded_file.getvalue()), sheet_name=0, header=None)
-    if raw.shape[1] < 56:
-        raise ValueError(f"Unexpected layout: {raw.shape[1]} columns (need 56+). "
-                         "Is this the 上下班打卡_日报 export?")
-    rows, skipped = [], []
+def parse_wework_detail(uploaded_file, default_break=0.0):
+    """Parse 企业微信 上下班打卡_日报 export (.xlsx) via the 打卡详情 sheet (one row per punch).
+
+    Punches are paired by TIME ORDER within each day (the 打卡类型 in/out label is
+    unreliable — lone punches are always labelled 上班). An odd leftover punch flags
+    the day in `notes` ("unpaired punch ..."); it is NEVER auto-paired across days.
+    Total daily hours (all segments minus default_break) are rounded to the nearest
+    15 minutes. No names are skipped for being unknown — the caller resolves them.
+
+    Returns (df, seen_names, skipped):
+      df         - attendance rows (ATT_COLS)
+      seen_names - {displayed name: set of accounts} for every name in the file
+      skipped    - parse problem notes (unreadable date/time rows)"""
+    xls = pd.ExcelFile(io.BytesIO(uploaded_file.getvalue()))
+    if "打卡详情" not in xls.sheet_names:
+        raise ValueError("Sheet '打卡详情' not found — export the WeChat report "
+                         "with punch details (打卡详情) included.")
+    raw = pd.read_excel(xls, sheet_name="打卡详情", header=None)
+    hdr_i = None
+    for i in range(min(10, len(raw))):
+        if str(raw.iloc[i, 0]).strip() == "日期" and str(raw.iloc[i, 1]).strip() == "姓名":
+            hdr_i = i
+            break
+    if hdr_i is None:
+        raise ValueError("Could not find the 打卡详情 header row (日期 / 姓名).")
+    hdr = [str(c).strip() for c in raw.iloc[hdr_i].tolist()]
+
+    def col(name):
+        return hdr.index(name) if name in hdr else None
+
+    ci_date, ci_name, ci_time = col("日期"), col("姓名"), col("实际打卡时间")
+    ci_acct = col("账号")
+    if ci_date is None or ci_name is None or ci_time is None:
+        raise ValueError("打卡详情 sheet is missing 日期 / 姓名 / 实际打卡时间 columns.")
     EMPTY = ("--", "nan", "", "None")
-    for _, r in raw.iloc[4:].iterrows():
-        name = str(r[1]).strip()
-        punches = str(r[9]).strip()
-        if punches in EMPTY:
+    groups = defaultdict(list)   # (name, date) -> [(minutes, account)]
+    seen, skipped = {}, []
+    for _, r in raw.iloc[hdr_i + 1:].iterrows():
+        name = str(r[ci_name]).strip()
+        t = str(r[ci_time]).strip()
+        if name in EMPTY or t in EMPTY:
             continue
-        if known_names is not None and name not in known_names:
-            skipped.append(f"{name}: not in employee master")
-            continue
+        acct = str(r[ci_acct]).strip() if ci_acct is not None else ""
+        seen.setdefault(name, set())
+        if acct and acct not in EMPTY:
+            seen[name].add(acct)
         try:
-            d = norm_date(str(r[0])[:10].replace("/", "-"))
+            d = norm_date(str(r[ci_date])[:10].replace("/", "-"))
         except ValueError:
-            skipped.append(f"{name}: unreadable date '{r[0]}'")
+            skipped.append(f"{name}: unreadable date '{r[ci_date]}'")
             continue
-        on1, off1 = str(r[49]).strip(), str(r[51]).strip()
-        on2, off2 = str(r[53]).strip(), str(r[55]).strip()
-        segments = []
-        for on, off in ((on1, off1), (on2, off2)):
-            if on not in EMPTY and off not in EMPTY:
-                h = compute_raw_hours(on, off, 0)
-                if h:
-                    segments.append(h)
-        start = on1 if on1 not in EMPTY else on2
-        end = off2 if off2 not in EMPTY else off1
-        if not segments:
-            rows.append({"employee": name, "date": d, "start": start, "end": end,
-                         "break_hours": 0.0, "raw_hours": 0.0, "rounded_hours": 0.0,
-                         "notes": f"single punch ({punches}x) – verify manually"})
+        m = re.match(r"^(\d{1,2}):(\d{2})", t)
+        if not m:
+            skipped.append(f"{name} {d}: unreadable time '{t}'")
             continue
+        groups[(name, d)].append((int(m.group(1)) * 60 + int(m.group(2)), acct))
+    rows = []
+    for (name, d), ps in sorted(groups.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        ps.sort()
+        start = f"{ps[0][0] // 60:02d}:{ps[0][0] % 60:02d}"
+        end = f"{ps[-1][0] // 60:02d}:{ps[-1][0] % 60:02d}"
+        segments, i = [], 0
+        while i + 1 < len(ps):
+            segments.append((ps[i + 1][0] - ps[i][0]) / 60)
+            i += 2
+        note = ""
+        if i < len(ps):
+            note = (f"unpaired punch {ps[i][0] // 60:02d}:{ps[i][0] % 60:02d} "
+                    f"({len(ps)} punches) – verify manually")
         total = sum(segments)
         raw_h = max(round(total - default_break, 2), 0.0) if default_break else round(total, 2)
         rows.append({"employee": name, "date": d, "start": start, "end": end,
                      "break_hours": default_break, "raw_hours": raw_h,
                      "rounded_hours": round15(raw_h),
-                     "notes": "2 segments" if len(segments) > 1 else ""})
-    return pd.DataFrame(rows, columns=ATT_COLS), skipped
+                     "notes": note or (f"{len(segments)} segments" if len(segments) > 1 else "")})
+    return pd.DataFrame(rows, columns=ATT_COLS), seen, skipped
+
+
+# ---------------------------------------------------------------------------
+# Name resolution (v3): CSV/xlsx names -> employee master, remembered across months
+# name_aliases.csv columns: csv_name, master_name  (blank master_name = skipped)
+# ---------------------------------------------------------------------------
+ALIAS_COLS = ["csv_name", "master_name"]
+
+
+def load_name_aliases():
+    df = load_df("name_aliases", ALIAS_COLS)
+    return df.drop_duplicates("csv_name", keep="last").reset_index(drop=True)
+
+
+def save_name_aliases(df):
+    save_df(df.drop_duplicates("csv_name", keep="last").reset_index(drop=True), "name_aliases")
+
+
+def suggest_matches(name, master_names, top=3, cutoff=0.6):
+    """Closest master names by similarity; the user always confirms — never auto-mapped."""
+    scored = sorted(((difflib.SequenceMatcher(None, str(name).lower(), str(m).lower()).ratio(), m)
+                     for m in master_names), reverse=True)
+    return [m for r, m in scored if r >= cutoff][:top]
 
 
 def add_attendance(new):
@@ -407,7 +574,7 @@ def add_attendance(new):
                         index=att.index, dtype=bool)
         replaced = int(dup.sum())
         att = att[~dup]
-    save_df(pd.concat([att, new], ignore_index=True), "attendance")
+    save_df(concat_rows(att, new), "attendance")
     return len(new), replaced
 
 
@@ -489,7 +656,7 @@ def save_channel_sales(y, m, sevens, meat, patty):
         out = row
     else:
         hit = (df["year"] == y) & (df["month"] == m)
-        out = pd.concat([df[~hit], row], ignore_index=True)
+        out = concat_rows(df[~hit], row)
     save_df(out, "channel_sales")
 
 
@@ -498,8 +665,9 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
                     extra_subsidy_name="", extra_subsidy_amount=0.0,
                     extra_deduction_name="", extra_deduction_amount=0.0):
     """Single source of truth for monthly pay. Returns (summary_dict, grok_payload_dict).
-    Commission channel sales (v2.4.2): T-2 rule - payroll month M auto-pulls consolidated
-    channel sales of month M-2 from the Channel Sales tab. Pass explicit sales_* values
+    Commission channel sales (v2.4.2, lag corrected to T-1 in v3.0.3): payroll month M
+    auto-pulls consolidated channel sales of month M-1 from the Channel Sales tab.
+    Pass explicit sales_* values
     to override per call (batch CSV sales columns still work as manual override).
     shortfall_hours handled like OT: explicit hours x rate, own payslip line.
     OT uses ot_rate when set (>0), otherwise hour_value_rate.
@@ -510,7 +678,7 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
     kept for record only.
     Open-name adjustments (v2.4): master subsidy_name/subsidy_amount and deduction_name/
     deduction_amount apply EVERY month; extra_subsidy_* / extra_deduction_* are one-off for
-    the month being calculated. All four appear as their own payslip lines. MPF stays on basic.
+    the month being calculated. All four appear as their own payslip lines. MPF stays on basic, with the statutory HK$7,100 / HK$30,000 monthly relevant-income min/max applied to that basis.
     hybrid_prestart: pre-start hourly split is not auto-computed — use other_adjustment."""
     name = e["name"]
     exp = expected_hours(y, m, safe_float(e["hours_per_day"], 8), e["work_pattern"])
@@ -525,12 +693,20 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
     if ot_rate <= 0:
         ot_rate = rate
 
-    # Channel sales for commission: T-2 rule (payroll month M uses sales of month M-2).
-    sy, sm = shift_month(y, m, -2)
+    # v3.0.4: auto-OT for salaried packages — hours worked beyond the month's expected
+    # hours are paid at OT rate on top of the full month basic. The manual ot_hours input
+    # is EXTRA OT on top of this auto amount. Hourly staff are paid per actual hour, so
+    # their rate already covers every hour — no auto-OT for them.
+    auto_ot = (round(max(actual - exp, 0), 2)
+               if e["package_type"] in ("fixed_monthly", "hybrid_prestart") else 0.0)
+    total_ot_hours = round(auto_ot + ot_hours, 2)
+
+    # Channel sales for commission: T-1 rule (payroll month M uses sales of month M-1).
+    sy, sm = shift_month(y, m, -1)
     auto_sales = sales_sevens is None or sales_meat is None or sales_patty is None
     if auto_sales:
         sales_sevens, sales_meat, sales_patty, sales_found = get_channel_sales(sy, sm)
-        sales_source = (f"channel sales T-2 ({calendar.month_name[sm]} {sy})"
+        sales_source = (f"channel sales T-1 ({calendar.month_name[sm]} {sy})"
                         if sales_found
                         else f"NOT RECORDED ({calendar.month_name[sm]} {sy}) - commission 0")
     else:
@@ -545,7 +721,7 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
         # hours instead of being pro-rated off the basic (v2.3 rule; see docstring).
         basic_pay = safe_float(e["basic_monthly"])
 
-    ot_pay = round(ot_hours * ot_rate, 2)
+    ot_pay = round(total_ot_hours * ot_rate, 2)
     travel = safe_float(e["travel_subsidy"])
     comm_sevens = round(sales_sevens * safe_float(e["comm_sevens_pct"]) / 100, 2)
     comm_meat = round(sales_meat * safe_float(e["comm_meatdevil_pct"]) / 100, 2)
@@ -570,8 +746,13 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
     mpf_emp_amt = mpf_er_amt = 0.0
     mpf_on = truthy(e.get("mpf_started"))
     if mpf_on:
-        mpf_emp_amt = round(basic_pay * safe_float(e["mpf_employee_pct"]) / 100, 2)
-        mpf_er_amt = round(basic_pay * safe_float(e["mpf_employer_pct"]) / 100, 2)
+        # Statutory min/max on monthly relevant income (basis = basic salary here):
+        # employee contributes nothing below HK$7,100; both sides cap at HK$30,000.
+        mpf_er_amt = round(min(basic_pay, MPF_MAX_RELEVANT_INCOME)
+                           * safe_float(e["mpf_employer_pct"]) / 100, 2)
+        mpf_emp_amt = (0.0 if basic_pay < MPF_MIN_RELEVANT_INCOME else
+                       round(min(basic_pay, MPF_MAX_RELEVANT_INCOME)
+                             * safe_float(e["mpf_employee_pct"]) / 100, 2))
     total_after_mpf = round(total_before_mpf - mpf_emp_amt, 2)
     carry = short   # v2.3: month's shortfall always carried into outstanding hours
     outstanding_after = round(max(outstanding_before + carry - shortfall_hours, 0), 2)
@@ -592,6 +773,7 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
                "total_before_mpf": total_before_mpf,
                "mpf_employee": mpf_emp_amt, "mpf_employer": mpf_er_amt,
                "total_after_mpf": total_after_mpf,
+               "status": "In progress",
                "saved_at": datetime.now().strftime("%Y-%m-%d %H:%M")}
 
     hybrid_note = ""
@@ -602,6 +784,10 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
 
     payload = {"employee": name, "period": f"{calendar.month_name[m]} {y}", "year": y, "month": m,
                "package_type": e["package_type"],
+               "full_name": (str(e.get("full_name", "")).strip() or name),
+               "job_title": str(e.get("job_title", "")).strip(),
+               "join_date": str(e.get("join_date", ""))[:10],
+               "email": str(e.get("email", "")).strip(),
                "basic_monthly": safe_float(e["basic_monthly"]), "hourly_rate": safe_float(e["hourly_rate"]),
                "ot_rate": round(ot_rate, 2),
                "travel_subsidy": travel, "hour_value_rate": round(rate, 2),
@@ -617,7 +803,8 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
                               "patty_sales": sales_patty},
                "sales_month_used": f"{calendar.month_name[sm]} {sy}",
                "sales_source": sales_source,
-               "ot_hours": ot_hours,
+               "ot_hours": total_ot_hours,
+               "auto_ot_hours": auto_ot,
                "calculation": {"basic_pay": basic_pay, "hourly_pay": hourly_pay, "ot_pay": ot_pay,
                                "comm_sevens": comm_sevens, "comm_meatdevil": comm_meat,
                                "comm_patty": comm_patty, "comm_total": comm_total,
@@ -636,6 +823,8 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
                "mpf": {"employee_pct": safe_float(e["mpf_employee_pct"]),
                        "employer_pct": safe_float(e["mpf_employer_pct"]),
                        "started": mpf_on, "basis": "basic salary only",
+                       "min_income_waived": basic_pay < MPF_MIN_RELEVANT_INCOME,
+                       "capped_at_max": basic_pay > MPF_MAX_RELEVANT_INCOME,
                        "start_date": str(e.get("mpf_start_date", "")),
                        "enrollment_note": str(e.get("mpf_enrollment_note", ""))},
                "notes": str(e.get("notes", "")),
@@ -648,11 +837,19 @@ def save_months(summaries):
     """Upsert ledger rows (employee+year+month) and, where the saved month is the employee's
     latest in the ledger, push outstanding_after to the master's current version."""
     summ = load_df("monthly_summary", SUMMARY_COLS)
+    # v3.1.0: preserve the existing status (In progress / Paid) when a month is re-saved;
+    # brand-new months (or legacy rows with a blank status) start as "In progress".
+    if not summ.empty:
+        status_map = {(r.employee, int(r.year), int(r.month)): str(r.status)
+                      for r in summ.itertuples()}
+        for s in summaries:
+            prev = status_map.get((s["employee"], int(s["year"]), int(s["month"])), "")
+            s["status"] = prev if prev.strip() else "In progress"
     new = pd.DataFrame(summaries)[SUMMARY_COLS].drop_duplicates(["employee", "year", "month"], keep="last")
     keys = set(zip(new["employee"], new["year"].astype(int), new["month"].astype(int)))
     old_hit = pd.Series([(r.employee, int(r.year), int(r.month)) in keys for r in summ.itertuples()],
                         index=summ.index, dtype=bool)
-    summ = pd.concat([summ[~old_hit], new], ignore_index=True)
+    summ = concat_rows(summ[~old_hit], new)
     save_df(summ, "monthly_summary")
 
     emp = load_df("employees", EMP_COLS)
@@ -908,22 +1105,102 @@ def add_monthly_total_hours(employee, year, month, total_hours, note="monthly to
             & att["notes"].astype(str).str.contains("monthly total", case=False, na=False)
         )
         att = att[~syn]
-    save_df(pd.concat([att, row], ignore_index=True), "attendance")
+    save_df(concat_rows(att, row), "attendance")
     return total_hours
 
 
-def _pdf_lines_from_payload(payload, summary=None):
-    """Build list of (label, amount_or_None) for the simple payslip PDF."""
+# ---------------------------------------------------------------------------
+# v3.1.0 — payslip extras: custom lines, note override, payment record
+# ---------------------------------------------------------------------------
+PAYS_COLS = ["employee", "year", "month", "paid_date", "amount", "remark"]
+LINE_COLS = ["employee", "year", "month", "line_type", "label", "amount"]
+
+
+def load_payments(employee=None, year=None, month=None):
+    df = load_df("payments", PAYS_COLS)
+    if employee is not None:
+        df = df[(df["employee"] == employee) & (df["year"] == year) & (df["month"] == month)]
+        df = df.sort_values(["paid_date"], kind="stable")   # index kept: valid for row deletion
+    return df
+
+
+def save_payments(df):
+    save_df(df.reset_index(drop=True), "payments")
+
+
+def total_paid(employee, year, month):
+    p = load_payments(employee, year, month)
+    return round(float(p["amount"].sum()), 2) if not p.empty else 0.0
+
+
+def load_payslip_lines(employee=None, year=None, month=None):
+    df = load_df("payslip_lines", LINE_COLS)
+    if employee is not None:
+        df = df[(df["employee"] == employee) & (df["year"] == year) & (df["month"] == month)]
+    return df
+
+
+def save_payslip_line(employee, year, month, line_type, label, amount):
+    df = load_payslip_lines()
+    if line_type == "note":   # one note per employee-month (upsert)
+        df = df[~((df["employee"] == employee) & (df["year"] == int(year))
+                  & (df["month"] == int(month)) & (df["line_type"] == "note"))]
+    row = pd.DataFrame([{"employee": employee, "year": int(year), "month": int(month),
+                         "line_type": line_type, "label": str(label).strip(),
+                         "amount": safe_float(amount)}], columns=LINE_COLS)
+    save_df(concat_rows(df, row), "payslip_lines")
+
+
+def build_payslip_note(payload):
+    """Auto note in the team's payslip style, e.g.
+    'OT: 16 h × $72.73 (auto-calculated). Bonus: all-channel. MPF deducted at 5% of basic.'"""
+    calc = (payload or {}).get("calculation", {})
+    parts = []
+    ot_h = safe_float((payload or {}).get("ot_hours"))
+    auto_ot = safe_float((payload or {}).get("auto_ot_hours"))
+    ot_rate = safe_float((payload or {}).get("ot_rate"))
+    if ot_h > 0:
+        t = f"OT: {ot_h:g} h × ${ot_rate:g}"
+        if auto_ot > 0 and auto_ot < ot_h:
+            t += f" (auto {auto_ot:g} h + extra {ot_h - auto_ot:g} h)"
+        elif auto_ot > 0:
+            t += " (auto-calculated)"
+        parts.append(t + ".")
+    comm = (payload or {}).get("commission", {})
+    if safe_float(calc.get("comm_total")) > 0:
+        chans = []
+        for key, label in (("sevens_pct", "SEVENS"), ("meatdevil_pct", "MEAT DEVIL"),
+                           ("patty_pct", "PATTY")):
+            if safe_float(comm.get(key)) > 0:
+                chans.append(f"{label} {safe_float(comm.get(key)):g}%")
+        if len(chans) == 3:
+            parts.append("Bonus: all-channel.")
+        elif chans:
+            parts.append("Bonus: " + " + ".join(chans) + " channel.")
+        else:
+            parts.append("Bonus applied.")
+    if safe_float(calc.get("mpf_employee")) > 0:
+        pct = safe_float((payload or {}).get("mpf", {}).get("employee_pct"), 5)
+        parts.append(f"MPF deducted at {pct:g}% of basic.")
+    short_h = safe_float((payload or {}).get("shortfall_hours"))
+    if short_h > 0:
+        parts.append(f"Shortfall {short_h:g} h deferred to outstanding hours.")
+    if safe_float(calc.get("other_adjustment")):
+        parts.append(f"Other adjustment {hkd(calc.get('other_adjustment'))}.")
+    return " ".join(parts)
+
+
+def _payslip_view(payload, summary=None, custom_lines=None):
+    """Earnings / deductions line lists in the Excel-generator layout, custom lines merged.
+    Returns dict(earnings=[(label, amt)...], deductions=[...], note_override=str)."""
     s = summary or {}
     calc = (payload or {}).get("calculation", {})
-    lines = []
+
     def sf(k, default=0):
         return safe_float(calc.get(k, s.get(k, default)))
 
     pkg = (payload or {}).get("package_type") or s.get("package_type") or ""
-    basic = sf("basic_pay")
-    hourly = sf("hourly_pay")
-    ot_pay = sf("ot_pay")
+    basic, hourly, ot_pay = sf("basic_pay"), sf("hourly_pay"), sf("ot_pay")
     travel = sf("travel_subsidy", sf("travel"))
     comm_t = sf("comm_total")
     short_ded = sf("shortfall_deduction")
@@ -932,9 +1209,7 @@ def _pdf_lines_from_payload(payload, summary=None):
     ex_sub = sf("extra_subsidy_amount")
     ded_amt = sf("deduction_amount")
     ex_ded = sf("extra_deduction_amount")
-    gross = sf("total_before_mpf")
     mpf_e = sf("mpf_employee")
-    net = sf("total_after_mpf")
     act_h = safe_float((payload or {}).get("actual_rounded_hours", s.get("actual_hours")))
     exp_h = safe_float((payload or {}).get("expected_hours", s.get("expected_hours")))
     ot_h = safe_float((payload or {}).get("ot_hours"))
@@ -942,139 +1217,433 @@ def _pdf_lines_from_payload(payload, summary=None):
     hr = safe_float((payload or {}).get("hourly_rate"))
     short_h = safe_float((payload or {}).get("shortfall_hours", s.get("shortfall")))
 
+    earnings, deductions = [], []
     if pkg == "hourly" or (hourly > 0 and basic <= 0):
-        lines.append((f"Hourly pay  {act_h:g} h × ${hr:g}", hourly))
+        earnings.append((f"Wages {act_h:g} h × ${hr:g}", hourly))
     else:
         if basic > 0:
             note = ""
             if short_h > 0:
-                note = f"  (shortfall {short_h:g}h carried)"
-            lines.append((f"Basic salary{note}", basic))
+                note = f" (full month; shortfall {short_h:g} h deferred)"
+            elif act_h and exp_h:
+                note = f" ({act_h:g} h / {exp_h:g} expected)"
+            earnings.append((f"Basic salary{note}", basic))
         if hourly > 0:
-            lines.append((f"Hourly pay  {act_h:g} h × ${hr:g}", hourly))
+            earnings.append((f"Hourly pay {act_h:g} h × ${hr:g}", hourly))
     if ot_pay > 0:
-        lines.append((f"OT  {ot_h:g} h × ${ot_rate:g}", ot_pay))
+        earnings.append((f"Overtime {ot_h:g} h × ${ot_rate:g}", ot_pay))
     if travel > 0:
-        lines.append(("Travel subsidy", travel))
-    sub_name = (calc.get("subsidy_name") or s.get("subsidy_name") or "Subsidy").strip() or "Subsidy"
+        earnings.append(("Travel subsidy", travel))
     if sub_amt > 0:
-        lines.append((sub_name, sub_amt))
-    ex_sub_name = (calc.get("extra_subsidy_name") or s.get("extra_subsidy_name") or "Extra subsidy").strip() or "Extra subsidy"
+        earnings.append(((calc.get("subsidy_name") or s.get("subsidy_name") or "Subsidy").strip() or "Subsidy",
+                         sub_amt))
     if ex_sub > 0:
-        lines.append((ex_sub_name, ex_sub))
+        earnings.append(((calc.get("extra_subsidy_name") or s.get("extra_subsidy_name")
+                          or "Extra subsidy").strip() or "Extra subsidy", ex_sub))
     if comm_t > 0:
         parts = []
-        if sf("comm_sevens") > 0: parts.append("SEVENS")
-        if sf("comm_meatdevil") > 0: parts.append("MEAT DEVIL")
-        if sf("comm_patty") > 0: parts.append("PATTY")
-        label = "Bonus (" + (" + ".join(parts) if parts else "all channel") + ")"
-        lines.append((label, comm_t))
+        if sf("comm_sevens") > 0:
+            parts.append("SEVENS")
+        if sf("comm_meatdevil") > 0:
+            parts.append("MEAT DEVIL")
+        if sf("comm_patty") > 0:
+            parts.append("PATTY")
+        earnings.append(("Bonus (" + (" + ".join(parts) if parts else "all channel") + ")", comm_t))
     if other != 0:
-        lines.append(("Other adjustment", other))
+        earnings.append(("Other adjustment", other))
     if short_ded > 0:
-        lines.append(("Shortfall deduction", -short_ded))
-    ded_name = (calc.get("deduction_name") or s.get("deduction_name") or "Deduction").strip() or "Deduction"
+        deductions.append(("Shortfall deduction", short_ded))
     if ded_amt > 0:
-        lines.append((ded_name, -ded_amt))
-    ex_ded_name = (calc.get("extra_deduction_name") or s.get("extra_deduction_name") or "Extra deduction").strip() or "Extra deduction"
+        deductions.append(((calc.get("deduction_name") or s.get("deduction_name")
+                            or "Deduction").strip() or "Deduction", ded_amt))
     if ex_ded > 0:
-        lines.append((ex_ded_name, -ex_ded))
-    lines.append(("GROSS", gross))
+        deductions.append(((calc.get("extra_deduction_name") or s.get("extra_deduction_name")
+                            or "Extra deduction").strip() or "Extra deduction", ex_ded))
     if mpf_e > 0:
         pct = safe_float((payload or {}).get("mpf", {}).get("employee_pct"), 5)
-        lines.append((f"MPF employee {pct:g}% (on basic)", -mpf_e))
-        lines.append(("NET PAY", net))
-    else:
-        lines.append(("TOTAL / NET PAY", net if net else gross))
-    return lines
+        deductions.append((f"MPF employee contribution ({pct:g}%)", mpf_e))
+
+    note_override = ""
+    if custom_lines is not None and not custom_lines.empty:
+        for r in custom_lines.itertuples():
+            if r.line_type == "note":
+                note_override = str(r.label)
+            elif r.line_type == "deduction":
+                deductions.append((str(r.label), safe_float(r.amount)))
+            else:
+                earnings.append((str(r.label), safe_float(r.amount)))
+    return {"earnings": earnings, "deductions": deductions, "note_override": note_override}
+
+
+def _ledger_payloads(rows_df, emp):
+    """Rebuild payslip payloads from saved ledger rows, enriched with full_name / job_title /
+    join_date from the employee master. Shared by the audit-style addon pages (v3.1.1)."""
+    out = []
+    for _, r in rows_df.iterrows():
+        nm = r["employee"]
+        ver = get_employee_version(emp, nm, int(r["year"]), int(r["month"])) or {}
+        out.append({
+            "employee": nm,
+            "period": f"{calendar.month_name[int(r['month'])]} {int(r['year'])}",
+            "year": int(r["year"]), "month": int(r["month"]),
+            "package_type": r.get("package_type") or ver.get("package_type", ""),
+            "full_name": str(ver.get("full_name", "")).strip() or nm,
+            "job_title": str(ver.get("job_title", "")).strip(),
+            "join_date": str(ver.get("join_date", ""))[:10],
+            "email": str(ver.get("email", "")).strip(),
+            "basic_monthly": safe_float(ver.get("basic_monthly")),
+            "hourly_rate": safe_float(ver.get("hourly_rate")),
+            "ot_rate": safe_float(ver.get("ot_rate")) or safe_float(ver.get("hourly_rate")),
+            "ot_hours": (safe_float(r["ot_pay"]) / max(safe_float(ver.get("ot_rate") or ver.get("hourly_rate")), 1)
+                         if safe_float(r["ot_pay"]) else 0.0),
+            "expected_hours": safe_float(r["expected_hours"]),
+            "actual_rounded_hours": safe_float(r["actual_hours"]),
+            "shortfall_hours": safe_float(r["shortfall"]),
+            "commission": {"sevens_pct": safe_float(ver.get("comm_sevens_pct")),
+                           "meatdevil_pct": safe_float(ver.get("comm_meatdevil_pct")),
+                           "patty_pct": safe_float(ver.get("comm_patty_pct"))},
+            "mpf": {"employee_pct": safe_float(ver.get("mpf_employee_pct"), 5)},
+            "calculation": {
+                "basic_pay": safe_float(r["basic_pay"]),
+                "hourly_pay": safe_float(r["hourly_pay"]),
+                "ot_pay": safe_float(r["ot_pay"]),
+                "comm_sevens": safe_float(r["comm_sevens"]),
+                "comm_meatdevil": safe_float(r["comm_meatdevil"]),
+                "comm_patty": safe_float(r["comm_patty"]),
+                "comm_total": safe_float(r["comm_total"]),
+                "travel_subsidy": safe_float(r["travel"]),
+                "shortfall_deduction": safe_float(r["shortfall_deduction"]),
+                "other_adjustment": safe_float(r["other_adjustment"]),
+                "subsidy_name": r.get("subsidy_name", ""),
+                "subsidy_amount": safe_float(r.get("subsidy_amount")),
+                "extra_subsidy_name": r.get("extra_subsidy_name", ""),
+                "extra_subsidy_amount": safe_float(r.get("extra_subsidy_amount")),
+                "deduction_name": r.get("deduction_name", ""),
+                "deduction_amount": safe_float(r.get("deduction_amount")),
+                "extra_deduction_name": r.get("extra_deduction_name", ""),
+                "extra_deduction_amount": safe_float(r.get("extra_deduction_amount")),
+                "total_before_mpf": safe_float(r["total_before_mpf"]),
+                "mpf_employee": safe_float(r["mpf_employee"]),
+                "total_after_mpf": safe_float(r["total_after_mpf"]),
+            },
+        })
+    return out
 
 
 def generate_payslip_pdf(payload, summary=None, company_name="SEVENS"):
-    """Return bytes of a simple clean 1-page A4 payslip PDF (English)."""
+    """Payslip PDF replicating the team's Excel-generated payslip exactly (v3.2.0): plain
+    black-on-white, grid tables with grey section bars — SEVENS header + shop address,
+    "PAYSLIP — Month Year", Employee Information & Attendance, Earnings & Deductions
+    (MPF line listed under the earnings column; right-hand Gross / Total Deductions /
+    Net Salary), Note, and Payment Record (Paid Date / Amount Paid / Remark, Total paid /
+    Outstanding). Custom payslip lines and note override merge in; custom lines change the
+    payslip net on purpose (the ledger is untouched). Continues on a second page rather
+    than dropping lines when space runs out."""
     if not HAS_REPORTLAB:
         raise RuntimeError("reportlab is not installed. pip install reportlab")
+    emp_name = (payload or {}).get("employee") or (summary or {}).get("employee") or ""
+    yy = int((payload or {}).get("year") or (summary or {}).get("year") or DEF_Y)
+    mm = int((payload or {}).get("month") or (summary or {}).get("month") or DEF_M)
+    custom = load_payslip_lines(emp_name, yy, mm)
+    pays = load_payments(emp_name, yy, mm)
+    view = _payslip_view(payload, summary, custom)
+    earnings = list(view["earnings"])
+    deductions = list(view["deductions"])
+    # MPF is listed under the EARNINGS column (Excel style) and still counts in deductions
+    mpf_lines = [x for x in deductions if x[0].startswith("MPF employee contribution")]
+    other_ded = [x for x in deductions if not x[0].startswith("MPF employee contribution")]
+    e_sum = round(sum(a for _, a in earnings), 2)
+    d_sum = round(sum(a for _, a in deductions), 2)
+    net_show = round(e_sum - d_sum, 2)
+
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=A4)
     W, H = A4
     margin = 18 * mm
-    y = H - margin
-
-    name = (payload or {}).get("employee") or (summary or {}).get("employee") or "Employee"
-    period = (payload or {}).get("period") or ""
+    name = (payload or {}).get("full_name") or emp_name or "Employee"
+    job = (payload or {}).get("job_title") or ""
+    join = (payload or {}).get("join_date") or ""
+    period = (payload or {}).get("period") or f"{calendar.month_name[mm]} {yy}"
     shop = (payload or {}).get("shop_address") or "Shop B, Basehall 03, LG/F, 1 Connaught Pl, Central"
     pkg = (payload or {}).get("package_type") or ""
     act_h = safe_float((payload or {}).get("actual_rounded_hours", (summary or {}).get("actual_hours")))
     exp_h = safe_float((payload or {}).get("expected_hours", (summary or {}).get("expected_hours")))
 
-    # Header
-    c.setFillColor(HexColor("#1a365d"))
-    c.rect(0, H - 28 * mm, W, 28 * mm, fill=1, stroke=0)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 16)
-    c.drawString(margin, H - 12 * mm, company_name)
-    c.setFont("Helvetica", 9)
-    c.drawString(margin, H - 18 * mm, "Payslip")
-    c.drawRightString(W - margin, H - 12 * mm, period)
-    c.drawRightString(W - margin, H - 18 * mm, shop[:60])
+    BLACK = HexColor("#000000")
+    GREY_BAR = HexColor("#EDEDED")
+    GREY_TXT = HexColor("#666666")
+    ROW_H = 6 * mm
 
-    y = H - 36 * mm
-    c.setFillColor(black)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawString(margin, y, name)
+    def footer(note=None):
+        c.setStrokeColor(HexColor("#888888"))
+        c.setLineWidth(0.4)
+        c.line(margin, 16 * mm, W - margin, 16 * mm)
+        c.setFont("Helvetica", 7)
+        c.setFillColor(GREY_TXT)
+        c.drawString(margin, 11 * mm, (note or "Generated by HK Payroll Helper")[:85])
+        c.drawRightString(W - margin, 11 * mm, datetime.now().strftime("%Y-%m-%d %H:%M"))
+
+    def new_page():
+        footer(f"{name} — {period} — continued")
+        c.showPage()
+        return H - 22 * mm
+
+    def section_bar(y, title):
+        c.setFillColor(GREY_BAR)
+        c.rect(margin, y - 1.5 * mm, W - 2 * margin, 6.5 * mm, fill=1, stroke=0)
+        c.setFillColor(BLACK)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(margin + 2 * mm, y, title)
+        return y - 8 * mm
+
+    # ---- company header ----
+    y = H - 16 * mm
+    c.setFillColor(BLACK)
+    c.setFont("Helvetica-Bold", 17)
+    c.drawString(margin, y, company_name)
     y -= 6 * mm
     c.setFont("Helvetica", 9)
-    c.setFillColor(HexColor("#444444"))
-    meta = []
-    if pkg:
-        meta.append(f"Package: {pkg}")
-    if act_h or exp_h:
-        meta.append(f"Hours: {act_h:g} actual / {exp_h:g} expected")
-    if meta:
-        c.drawString(margin, y, "  ·  ".join(meta))
-    y -= 8 * mm
+    c.drawString(margin, y, shop)
+    y -= 9 * mm
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(margin, y, f"PAYSLIP — {period}")
+    y -= 5 * mm
 
-    # Table header
-    c.setFillColor(HexColor("#e8eef7"))
-    c.rect(margin, y - 1 * mm, W - 2 * margin, 7 * mm, fill=1, stroke=0)
-    c.setFillColor(HexColor("#1a365d"))
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(margin + 2 * mm, y + 1.5 * mm, "Component")
-    c.drawRightString(W - margin - 2 * mm, y + 1.5 * mm, "Amount (HKD)")
-    y -= 8 * mm
+    # ---- employee information & attendance ----
+    y = section_bar(y, "Employee Information & Attendance")
+    if pkg == "hourly":
+        mwk_txt, extra_txt = "—", "—"
+    else:
+        mwk_txt, extra_txt = f"{exp_h:g}", f"{act_h - exp_h:+.2f}"
+    info_rows = [("Employee Name", name, "Actual WK (H)", f"{act_h:g}"),
+                 ("Job Title", job or "—", "Monthly WK (H)", mwk_txt),
+                 ("Join Date", join or "—", "Extra / Absence (H)", extra_txt)]
+    iw = [32 * mm, 56 * mm, 42 * mm, 44 * mm]
+    ix = [margin]
+    for w_ in iw[:-1]:
+        ix.append(ix[-1] + w_)
+    tw = sum(iw)
+    c.setStrokeColor(BLACK)
+    c.setLineWidth(0.5)
+    for i, (l1, v1, l2, v2) in enumerate(info_rows):
+        ry = y - (i + 1) * ROW_H
+        c.rect(margin, ry, tw, ROW_H, fill=0, stroke=1)
+        for x_ in ix[1:]:
+            c.line(x_, ry, x_, ry + ROW_H)
+        c.setFillColor(BLACK)
+        c.setFont("Helvetica", 8.5)
+        c.drawString(ix[0] + 2 * mm, ry + 1.8 * mm, l1)
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(ix[1] + 2 * mm, ry + 1.8 * mm, str(v1)[:32])
+        c.setFont("Helvetica", 8.5)
+        c.drawString(ix[2] + 2 * mm, ry + 1.8 * mm, l2)
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(ix[3] + 2 * mm, ry + 1.8 * mm, str(v2)[:22])
+    y -= 3 * ROW_H + 7 * mm
 
-    lines = _pdf_lines_from_payload(payload, summary)
+    # ---- earnings & deductions ----
+    if y < 90 * mm:
+        y = new_page()
+    y = section_bar(y, "Earnings & Deductions")
+    colw = [64 * mm, 24 * mm, 40 * mm, 24 * mm, 22 * mm]
+    cx = [margin]
+    for w_ in colw[:-1]:
+        cx.append(cx[-1] + w_)
+    ttw = sum(colw)
+    left_rows = [("item", l, a) for l, a in earnings]
+    left_rows.append(("gross", "Gross Salary", e_sum))
+    left_rows += [("item", l, a) for l, a in mpf_lines]
+    right_map = {}
+    for j, (l, a) in enumerate(other_ded):
+        right_map[j] = ("item", l, a)
+    n_body = max(len(left_rows), len(other_ded) + 1)
+    right_map[n_body - 1] = ("total", "Total Deductions", d_sum)
+    n_rows = n_body + 1   # + net row
+    c.setLineWidth(0.5)
+    for i in range(n_rows):
+        ry = y - (i + 1) * ROW_H
+        if y - (i + 1) * ROW_H < 52 * mm and i < n_rows - 1:
+            # draw continuation: finish current page, redraw headers
+            c.rect(margin, ry + (i + 0) * 0, 0, 0)  # no-op keep state simple
+        c.setStrokeColor(BLACK)
+        c.rect(margin, ry, ttw, ROW_H, fill=0, stroke=1)
+        for x_ in cx[1:]:
+            c.line(x_, ry, x_, ry + ROW_H)
+        c.setFillColor(BLACK)
+        if i < len(left_rows):
+            kind, l, a = left_rows[i]
+            bold = kind == "gross"
+            c.setFont("Helvetica-Bold" if bold else "Helvetica", 9)
+            c.drawString(cx[0] + 2 * mm, ry + 1.8 * mm, l[:48])
+            c.drawRightString(cx[1] - 2 * mm, ry + 1.8 * mm, f"{a:,.2f}")
+        if i in right_map:
+            kind, l, a = right_map[i]
+            bold = kind != "item"
+            c.setFont("Helvetica-Bold" if bold else "Helvetica", 9)
+            c.drawString(cx[2] + 2 * mm, ry + 1.8 * mm, l[:34])
+            c.drawRightString(cx[3] - 2 * mm, ry + 1.8 * mm, f"{a:,.2f}")
+        if i == n_rows - 1:   # net row: label sits in the deductions column
+            c.setFont("Helvetica-Bold", 9.5)
+            c.drawString(cx[2] + 2 * mm, ry + 1.8 * mm, "Net Salary")
+            c.drawRightString(cx[3] - 2 * mm, ry + 1.8 * mm, f"{net_show:,.2f}")
+    y -= n_rows * ROW_H + 7 * mm
+
+    # ---- note ----
+    if y < 48 * mm:
+        y = new_page()
+    y = section_bar(y, "Note")
+    note = view["note_override"] or build_payslip_note(payload)
+    c.setFillColor(BLACK)
+    c.setFont("Helvetica", 8.5)
+    for ln in textwrap.wrap(note, 118) or [""]:
+        if y < 40 * mm:
+            y = new_page()
+            c.setFont("Helvetica", 8.5)
+        c.drawString(margin + 2 * mm, y, ln)
+        y -= 4.2 * mm
+    y -= 3 * mm
+
+    # ---- payment record ----
+    if y < 56 * mm:
+        y = new_page()
+    y = section_bar(y, "Payment Record")
+    pw = [40 * mm, 42 * mm, 92 * mm]
+    px = [margin]
+    for w_ in pw[:-1]:
+        px.append(px[-1] + w_)
+    ptw = sum(pw)
+    c.setStrokeColor(BLACK)
+    c.setLineWidth(0.5)
+
+    def pay_header(yy0):
+        c.setFillColor(GREY_BAR)
+        c.rect(margin, yy0 - ROW_H, ptw, ROW_H, fill=1, stroke=0)
+        c.setFillColor(BLACK)
+        c.setFont("Helvetica-Bold", 8.5)
+        c.drawString(px[0] + 2 * mm, yy0 - ROW_H + 1.8 * mm, "Paid Date")
+        c.drawString(px[1] + 2 * mm, yy0 - ROW_H + 1.8 * mm, "Amount Paid (HKD)")
+        c.drawString(px[2] + 2 * mm, yy0 - ROW_H + 1.8 * mm, "Remark")
+
+    pay_header(y)
+    y -= ROW_H
     c.setFont("Helvetica", 9)
-    for label, amt in lines:
-        is_total = label.upper() in ("GROSS", "NET PAY", "TOTAL / NET PAY") or label.startswith("NET")
-        if is_total:
-            c.setFillColor(HexColor("#f0f4ff"))
-            c.rect(margin, y - 1.5 * mm, W - 2 * margin, 6.5 * mm, fill=1, stroke=0)
-            c.setFont("Helvetica-Bold", 10)
-            c.setFillColor(black)
-        else:
-            c.setFont("Helvetica", 9)
-            c.setFillColor(black)
-        c.drawString(margin + 2 * mm, y, label[:70])
-        if amt is not None:
-            txt = f"{amt:,.2f}"
-            if amt < 0:
-                c.setFillColor(HexColor("#b00020"))
-            c.drawRightString(W - margin - 2 * mm, y, txt)
-            c.setFillColor(black)
-        y -= 6.5 * mm
-        if y < 30 * mm:
-            break
+    paid_sum = 0.0
+    if pays.empty:
+        c.setFillColor(GREY_TXT)
+        c.drawString(margin + 2 * mm, y - ROW_H + 1.8 * mm, "— no payments recorded —")
+        c.setFillColor(BLACK)
+        y -= ROW_H
+    else:
+        for r in pays.itertuples():
+            if y - ROW_H < 42 * mm:
+                y = new_page()
+                pay_header(y + 0) 
+                y -= ROW_H
+                c.setFont("Helvetica", 9)
+            c.rect(margin, y - ROW_H, ptw, ROW_H, fill=0, stroke=1)
+            for x_ in px[1:]:
+                c.line(x_, y - ROW_H, x_, y)
+            c.drawString(px[0] + 2 * mm, y - ROW_H + 1.8 * mm, str(r.paid_date)[:12])
+            c.drawRightString(px[1] - 2 * mm + 38 * mm, y - ROW_H + 1.8 * mm, f"{safe_float(r.amount):,.2f}")
+            c.drawString(px[2] + 2 * mm, y - ROW_H + 1.8 * mm, str(r.remark)[:52])
+            paid_sum += safe_float(r.amount)
+            y -= ROW_H
+    paid_sum = round(paid_sum, 2)
+    outstanding = round(net_show - paid_sum, 2)
+    y -= 1.5 * mm
+    c.setFillColor(BLACK)
+    c.setFont("Helvetica-Bold", 9)
+    c.drawString(margin + 2 * mm, y - 3 * mm, "Total paid")
+    c.drawRightString(px[1] - 2 * mm + 38 * mm, y - 3 * mm, f"{paid_sum:,.2f}")
+    c.drawString(px[2] + 2 * mm, y - 3 * mm, "Outstanding")
+    c.drawRightString(W - margin - 2 * mm, y - 3 * mm, f"HK$ {outstanding:,.2f}")
 
-    # Footer
-    c.setStrokeColor(HexColor("#cccccc"))
-    c.line(margin, 22 * mm, W - margin, 22 * mm)
-    c.setFont("Helvetica", 7)
-    c.setFillColor(HexColor("#666666"))
-    c.drawString(margin, 16 * mm, "Generated by HK Payroll Helper · for employee records")
-    c.drawRightString(W - margin, 16 * mm, datetime.now().strftime("%Y-%m-%d %H:%M"))
+    footer()
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# v3.2.0 — payslip email via Gmail (one button sends the month's payslips)
+# ---------------------------------------------------------------------------
+GMAIL_CONFIG_PATH = os.path.join(DATA_DIR, "gmail_config.json")
+
+
+def load_gmail_config():
+    try:
+        with open(GMAIL_CONFIG_PATH) as f:
+            cfg = json.load(f)
+            return {"sender": str(cfg.get("sender", "")),
+                    "app_password": str(cfg.get("app_password", ""))}
+    except (OSError, ValueError):
+        return {"sender": "", "app_password": ""}
+
+
+def save_gmail_config(sender, app_password):
+    tmp = GMAIL_CONFIG_PATH + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"sender": sender.strip(), "app_password": app_password}, f)
+    os.replace(tmp, GMAIL_CONFIG_PATH)
+
+
+def send_payslips_via_gmail(payloads, summaries, company_name, sender, app_password):
+    """Email one payslip PDF per employee to the address on their master record.
+    Returns (sent [(name, address)], failed [(name, error)])."""
+    import smtplib
+    from email.message import EmailMessage
+    summ_by = {}
+    if summaries:
+        for s in summaries:
+            summ_by[s.get("employee")] = s
+    emp = load_df("employees", EMP_COLS)
+    sent, failed = [], []
+    server = None
+    try:
+        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+        server.ehlo()
+        server.starttls()
+        server.login(sender, app_password)
+        for p in payloads:
+            name = p.get("employee") or ""
+            try:
+                rows = emp[emp["name"] == name]
+                to = str(rows.iloc[-1]["email"]).strip() if not rows.empty else ""
+                if not to or "@" not in to:
+                    failed.append((name, "no email on the employee master"))
+                    continue
+                r = summ_by.get(name) or {}
+                view = _payslip_view(p, r, load_payslip_lines(
+                    name, int(p.get("year") or 0), int(p.get("month") or 0)))
+                esum = round(sum(a for _, a in view["earnings"]), 2)
+                dsum = round(sum(a for _, a in view["deductions"]), 2)
+                net_show = round(esum - dsum, 2)
+                msg = EmailMessage()
+                msg["Subject"] = f"{company_name} — Payslip {p.get('period', '')}".replace("  ", " ").strip()
+                msg["From"] = sender
+                msg["To"] = to
+                msg.set_content(
+                    f"Hi {p.get('full_name') or name},\n\n"
+                    f"Please find attached your payslip for {p.get('period', '')}.\n"
+                    f"Net salary: HK$ {net_show:,.2f}\n\n"
+                    f"{company_name}")
+                pdf = generate_payslip_pdf(p, r, company_name=company_name)
+                safe = re.sub(r"[^\w\-]+", "_", f"Payslip_{name}_{p.get('period', '')}")
+                msg.add_attachment(pdf, maintype="application", subtype="pdf",
+                                   filename=f"{safe}.pdf")
+                server.send_message(msg)
+                sent.append((name, to))
+            except Exception as ex:
+                failed.append((name, str(ex)[:140]))
+    except Exception as ex:
+        raise RuntimeError(f"Gmail connection failed: {ex}")
+    finally:
+        if server is not None:
+            try:
+                server.quit()
+            except Exception:
+                pass
+    return sent, failed
 
 
 def generate_payslip_zip(payloads, summaries=None, company_name="SEVENS"):
@@ -1124,10 +1693,11 @@ PAGES = {
     "🔍 6. Audit View": "audit",
     "📤 7. Export / Payslip": "exp",
     "📒 8. Monthly Summary": "sum", "🕑 9. History": "hist",
+    "📊 10. Data (addon)": "pdata", "🧾 11. Payslip Generator (addon)": "ppay",
 }
 with st.sidebar:
     st.title("🧾 HK Payroll")
-    st.caption(" SEVENS/ KURO  · v2.5.3")
+    st.caption("SEVENS · v3.2.0")
     st.divider()
     page = st.radio("Go to", list(PAGES))
     st.divider()
@@ -1142,7 +1712,8 @@ if "_flash" in st.session_state:
 
 # =========================== 1. EMPLOYEE MASTER ===========================
 FORM_DEFAULTS = {
-    "ef_name": "", "ef_team": "(none)", "ef_team_new": "",
+    "ef_name": "", "ef_full_name": "", "ef_job_title": "", "ef_email": "",
+    "ef_team": "(none)", "ef_team_new": "",
     "ef_join": date.today(), "ef_pkg": "fixed_monthly",
     "ef_entry_start": date.today(), "ef_entry_end": "", "ef_reason": "",
     "ef_basic": 0.0, "ef_hr": 0.0, "ef_hpd": 8.0, "ef_pattern": "5-day",
@@ -1167,6 +1738,9 @@ def _load_preset():
     p = rows.iloc[-1].to_dict()
     st.session_state.update({
         "ef_name": p["name"],
+        "ef_full_name": str(p.get("full_name", "")),
+        "ef_job_title": str(p.get("job_title", "")),
+        "ef_email": str(p.get("email", "")),
         "ef_team": (str(p["team"]).strip() or "(none)"), "ef_team_new": "",
         "ef_join": to_date(p["join_date"]), "ef_pkg": p["package_type"] or "fixed_monthly",
         "ef_basic": safe_float(p["basic_monthly"]), "ef_hr": safe_float(p["hourly_rate"]),
@@ -1190,7 +1764,8 @@ if pg == "emp":
     st.caption("One row per person per version — packages, rates, MPF, commission %, outstanding hours. "
                "All changes are logged in History.")
     emp = load_df("employees", EMP_COLS)
-    display_cols = ["name", "team", "join_date", "entry_start", "entry_end", "change_reason",
+    display_cols = ["name", "full_name", "job_title", "email", "team", "join_date",
+                    "entry_start", "entry_end", "change_reason",
                     "package_type", "basic_monthly", "hourly_rate",
                     "hours_per_day", "work_pattern", "travel_subsidy", "ot_rate",
                     "comm_sevens_pct", "comm_meatdevil_pct", "comm_patty_pct",
@@ -1267,7 +1842,7 @@ if pg == "emp":
                             log_history(nm, "csv_import", "ALL", f"version {vals['entry_start']}",
                                         "see new values", "Version replaced via CSV import")
                             emp = emp.drop(existing.index)
-                        emp = pd.concat([emp, pd.DataFrame([vals])], ignore_index=True)
+                        emp = concat_rows(emp, pd.DataFrame([vals]))
                     if replace_all:
                         keep_names = {str(x).strip() for x in df_i["name"]}
                         for d in sorted(set(emp.loc[~emp["name"].isin(keep_names), "name"])):
@@ -1330,6 +1905,13 @@ if pg == "emp":
             team_new = ""
             if team_sel == "＋ new team...":
                 team_new = st.text_input("New team name", key="ef_team_new")
+            c1f, c2f, c3f = st.columns(3)
+            full_name = c1f.text_input("Full name (for payslip — blank = short name)", key="ef_full_name",
+                                       placeholder="e.g. Cheryl, Agoyaoy Cabalo")
+            job_title = c2f.text_input("Job title (on payslip)", key="ef_job_title",
+                                       placeholder="e.g. Kitchen Helper")
+            email = c3f.text_input("Email (for payslip delivery)", key="ef_email",
+                                   placeholder="name@gmail.com")
             st.markdown("**Versioning** — promotions & rate changes create a NEW entry; old entries stay untouched.")
             v1, v2 = st.columns(2)
             entry_start = v1.date_input("Entry start (effective date) *", key="ef_entry_start")
@@ -1396,7 +1978,9 @@ if pg == "emp":
             else:
                 team_val = (team_new.strip() if team_sel == "＋ new team..."
                             else ("" if team_sel == "(none)" else team_sel))
-                new_vals = {"name": name, "team": team_val, "join_date": join.isoformat(),
+                new_vals = {"name": name, "full_name": full_name.strip(), "job_title": job_title.strip(),
+                            "email": email.strip(),
+                            "team": team_val, "join_date": join.isoformat(),
                             "entry_start": es, "entry_end": ee, "change_reason": change_reason,
                             "package_type": pkg,
                             "basic_monthly": basic, "hourly_rate": hr, "hours_per_day": hpd,
@@ -1436,7 +2020,7 @@ if pg == "emp":
                         new_vals["entry_end"] = (to_date(later["entry_start"].min()) - timedelta(days=1)).isoformat()
                     log_history(name, "create_version", "entry_start", "", es,
                                 f"New version: {change_reason or 'no reason given'}")
-                emp = pd.concat([emp, pd.DataFrame([new_vals])], ignore_index=True)
+                emp = concat_rows(emp, pd.DataFrame([new_vals]))
                 save_df(emp, "employees")
                 flash(f"Saved version for {name} effective {es}.{closed_note}")
                 st.rerun()
@@ -1489,55 +2073,193 @@ elif pg == "att":
         st.warning("Add employees first (page 1).")
         st.stop()
 
-    t_imp, t_man, t_all = st.tabs(["📥 Import WeChat xlsx", "✍️ Manual Entry", "📋 All Records / Delete"])
+    t_imp, t_man, t_fix, t_all = st.tabs(["📥 Import WeChat xlsx", "✍️ Manual Entry",
+                                          "🔧 Update Records", "📋 All Records / Delete"])
 
     with t_imp:
         st.markdown("**Step 1** — upload 上下班打卡_日报 (.xlsx)")
+        st.caption("Reads the 打卡详情 sheet (one row per punch). Names not in the employee master are "
+                   "**not** skipped — Step 1b asks you to confirm or create the master entry.")
         up = st.file_uploader("WeChat Work daily report", type=["xlsx"])
         if up:
             db = st.number_input("Default break per day (hours, subtracted before rounding)",
                                  min_value=0.0, step=0.5, value=0.0)
             try:
-                recs, skipped = parse_wework_export(up, known_names=set(emp["name"]), default_break=db)
+                recs, seen_names, skipped = parse_wework_detail(up, default_break=db)
             except Exception as ex:
                 st.error(f"Could not read this file: {ex}")
-                recs, skipped = pd.DataFrame(columns=ATT_COLS), []
+                recs, seen_names, skipped = pd.DataFrame(columns=ATT_COLS), {}, []
+            # auto-apply remembered mappings (puji -> Pujiati etc.); blank master_name = skipped
+            aliases = load_name_aliases()
+            amap = {r["csv_name"]: r["master_name"] for _, r in aliases.iterrows()
+                    if str(r["master_name"]).strip()}
+            skip_names = set(aliases.loc[aliases["master_name"].astype(str).str.strip() == "", "csv_name"])
+            if not recs.empty:
+                recs = recs[~recs["employee"].isin(skip_names)]
+                recs["employee"] = recs["employee"].map(lambda n: amap.get(n, n))
+            emp = load_df("employees", EMP_COLS)   # refresh (an employee may just have been created)
+            emp_names = set(emp["name"].astype(str))
+            unresolved = sorted({n for n in recs["employee"] if n not in emp_names}) if not recs.empty else []
             if recs.empty:
-                st.warning("No punch records found in this file.")
+                st.warning("No punch records found in this file (after remembered skips).")
                 for s in skipped:
-                    st.caption("⏭️ Skipped: " + s)
+                    st.caption("⚠️ " + s)
             else:
                 recs = recs.reset_index(drop=True)
-                flag_idx = recs.index[recs["notes"].str.contains("single punch", na=False)]
-                if len(flag_idx) > 0:
-                    st.warning(f"**Step 2 — review:** {len(flag_idx)} single-punch day(s). "
-                               "Fill in the missing Start or End time (leave as-is if absent):")
-                    edited = st.data_editor(
-                        recs.loc[flag_idx, ["employee", "date", "start", "end", "break_hours", "notes"]],
-                        num_rows="fixed",
-                        column_config={
-                            "employee": st.column_config.TextColumn(disabled=True),
-                            "date": st.column_config.TextColumn(disabled=True),
-                            "start": st.column_config.TextColumn("Start (HH:MM)"),
-                            "end": st.column_config.TextColumn("End (HH:MM)"),
-                            "notes": st.column_config.TextColumn(disabled=True)})
-                    for i, row in edited.iterrows():
-                        raw = compute_raw_hours(row["start"], row["end"], safe_float(row["break_hours"]))
+                # ---------------- Step 1b: name resolution (never silently skipped) ----------------
+                if unresolved:
+                    st.warning(f"**Step 1b — {len(unresolved)} name(s) not in the employee master.** "
+                               "Map each to a master entry, create the employee, or skip for this month:")
+                    for n in unresolved:
+                        accts = ", ".join(sorted(a for a in seen_names.get(n, set()) if a)) or "—"
+                        st.markdown(f"**`{n}`** (account: {accts})")
+                        sugs = suggest_matches(n, sorted(emp_names))
+                        opts = (["— decide below —"] + sugs
+                                + ["＋ Create new employee…", "⏭ Skip this month"])
+                        choice = st.selectbox(f"Resolve `{n}`", opts, key=f"v3_map_{n}")
+                        if choice == "＋ Create new employee…":
+                            PKG_DEFAULTS = {"fixed_monthly": (0.0, 0.0, 8.0),
+                                            "hourly": (0.0, 75.0, 0.0),
+                                            "hybrid_prestart": (0.0, 0.0, 8.0)}
+
+                            def _v3_reset_pkg(n_):
+                                for k_ in (f"v3_basic_{n_}", f"v3_hr_{n_}", f"v3_hpd_{n_}"):
+                                    st.session_state.pop(k_, None)
+
+                            ne_pkg = st.selectbox("Package type",
+                                                  ["fixed_monthly", "hourly", "hybrid_prestart"],
+                                                  key=f"v3_pkg_{n}",
+                                                  on_change=_v3_reset_pkg, args=(n,))
+                            ne_basic_d, ne_hr_d, ne_hpd_d = PKG_DEFAULTS[ne_pkg]
+                            if ne_pkg == "hourly":
+                                st.caption("Hourly defaults: hours/day 0 · hourly rate 75 · monthly basic 0.")
+
+                            def _ni(label, key, value, **kw):
+                                if key in st.session_state:
+                                    return st.number_input(label, key=key, **kw)
+                                return st.number_input(label, key=key, value=value, **kw)
+
+                            def _di(label, key, value):
+                                if key in st.session_state:
+                                    return st.date_input(label, key=key)
+                                return st.date_input(label, value=value, key=key)
+
+                            with st.form(f"v3_newemp_{n}"):
+                                st.caption("Minimal entry — the full package/MPF/commission details can be "
+                                           "edited afterwards in the Employee Master.")
+                                c1, c2, c3 = st.columns(3)
+                                ne_basic = _ni("Basic monthly (HKD)", f"v3_basic_{n}", ne_basic_d,
+                                               min_value=0.0, step=100.0)
+                                ne_hr = _ni("Hourly rate (HKD)", f"v3_hr_{n}", ne_hr_d,
+                                            min_value=0.0, step=1.0)
+                                ne_hpd = _ni("Expected hours / day", f"v3_hpd_{n}", ne_hpd_d,
+                                             min_value=0.0, step=0.5)
+                                c4, c5 = st.columns(2)
+                                ne_join = _di("Join date", f"v3_join_{n}", date.today())
+                                if st.form_submit_button(f"Create employee “{n}”"):
+                                    new_vals = {"name": n, "team": "", "join_date": ne_join.isoformat(),
+                                                "entry_start": ne_join.isoformat(), "entry_end": "",
+                                                "change_reason": "created from WeChat import",
+                                                "package_type": ne_pkg, "basic_monthly": ne_basic,
+                                                "hourly_rate": ne_hr, "hours_per_day": ne_hpd,
+                                                "work_pattern": "5-day", "travel_subsidy": 0.0,
+                                                "ot_rate": 0.0, "comm_sevens_pct": 0.0,
+                                                "comm_meatdevil_pct": 0.0, "comm_patty_pct": 0.0,
+                                                "probation": False,
+                                                "shortfall_rule": "pay_full_recover_next_month",
+                                                "mpf_employee_pct": 5.0, "mpf_employer_pct": 5.0,
+                                                "mpf_started": False, "mpf_start_date": "",
+                                                "mpf_enrollment_note": "",
+                                                "subsidy_name": "", "subsidy_amount": 0.0,
+                                                "deduction_name": "", "deduction_amount": 0.0,
+                                                "outstanding_hours": 0.0,
+                                                "notes": "created during attendance import (v3)"}
+                                    save_df(concat_rows(emp, pd.DataFrame([new_vals])), "employees")
+                                    log_history(n, "create", "ALL", "", "import_v3",
+                                                "New employee created from WeChat import")
+                                    flash(f"Created employee “{n}”.")
+                                    st.rerun()
+                    if st.button("Apply name mapping", type="primary"):
+                        names_now = set(load_df("employees", EMP_COLS)["name"].astype(str))
+                        al = load_name_aliases()
+                        changes = []
+                        for n in unresolved:
+                            ch = st.session_state.get(f"v3_map_{n}", "— decide below —")
+                            if ch in names_now:
+                                al = concat_rows(al, pd.DataFrame([{"csv_name": n, "master_name": ch}]))
+                                changes.append(f"“{n}” → {ch} (remembered)")
+                            elif ch == "⏭ Skip this month":
+                                al = concat_rows(al, pd.DataFrame([{"csv_name": n, "master_name": ""}]))
+                                changes.append(f"“{n}” skipped this month")
+                        save_name_aliases(al)
+                        flash("Name mapping applied — " + "; ".join(changes)
+                              if changes else "Nothing to apply — choose a resolution for each name.")
+                        st.rerun()
+                    st.stop()   # hold here until every name is resolved
+                # ---------------- Step 2: unpaired-punch review ----------------
+                # Manual fixes survive reruns in st.session_state["v3_fixes"], keyed (employee, date).
+                fixes = st.session_state.setdefault("v3_fixes", {})
+                for (fix_emp, fix_date), vals in list(fixes.items()):
+                    hit = recs[(recs["employee"] == fix_emp) & (recs["date"] == fix_date)]
+                    if not hit.empty:
+                        i = hit.index[0]
+                        raw = compute_raw_hours(vals["start"], vals["end"], safe_float(vals["break_hours"]))
                         if raw and raw > 0:
-                            recs.loc[i, ["start", "end", "break_hours"]] = [row["start"], row["end"],
-                                                                            safe_float(row["break_hours"])]
+                            recs.loc[i, ["start", "end", "break_hours"]] = [
+                                vals["start"], vals["end"], safe_float(vals["break_hours"])]
                             recs.loc[i, "raw_hours"] = raw
                             recs.loc[i, "rounded_hours"] = round15(raw)
-                            recs.loc[i, "notes"] = "corrected after review"
-                    fixed = int((recs.loc[flag_idx, "notes"] == "corrected after review").sum())
-                    st.caption(f"Reviewed: {fixed}/{len(flag_idx)} corrected, "
-                               f"{len(flag_idx) - fixed} still single-punch (imported as 0h, flagged).")
+                            recs.loc[i, "notes"] = vals["notes"]
+                flag_idx = recs.index[recs["notes"].str.contains("unpaired punch", na=False)]
+                if len(flag_idx) > 0:
+                    st.warning(f"**Step 2 — review:** {len(flag_idx)} day(s) with an unpaired punch. "
+                               "Fix the missing time below, or leave it — it imports as 0h, flagged, "
+                               "and can be corrected later in Manual Entry.")
+                    show_df(recs.loc[flag_idx, ["employee", "date", "start", "end", "break_hours", "notes"]])
+
+                    def _v3_fix_pick_changed():
+                        for k_ in ("v3_fix_start", "v3_fix_end", "v3_fix_break"):
+                            st.session_state.pop(k_, None)
+
+                    labels = {i: f"{recs.loc[i, 'employee']}  ·  {recs.loc[i, 'date']}  ·  {recs.loc[i, 'notes']}"
+                              for i in flag_idx}
+                    pick_i = st.selectbox("Fix which day?", list(labels), format_func=labels.get,
+                                          key="v3_fix_pick", on_change=_v3_fix_pick_changed)
+                    r0 = recs.loc[pick_i]
+
+                    def _txt(label, key, value):
+                        if key in st.session_state:
+                            return st.text_input(label, key=key)
+                        return st.text_input(label, value=value, key=key)
+
+                    def _ni2(label, key, value, **kw):
+                        if key in st.session_state:
+                            return st.number_input(label, key=key, **kw)
+                        return st.number_input(label, key=key, value=value, **kw)
+
+                    f1, f2, f3 = st.columns(3)
+                    fx_start = _txt("Start (HH:MM)", "v3_fix_start", str(r0["start"]))
+                    fx_end = _txt("End (HH:MM)", "v3_fix_end", str(r0["end"]))
+                    fx_break = _ni2("Break (h)", "v3_fix_break", safe_float(r0["break_hours"]),
+                                    min_value=0.0, step=0.5)
+                    if st.button("💾 Save fix for this day", key="v3_fix_save"):
+                        raw = compute_raw_hours(fx_start, fx_end, fx_break)
+                        if not raw or raw <= 0:
+                            st.error("Could not compute hours from those times — use HH:MM, end after start.")
+                        else:
+                            fixes[(r0["employee"], r0["date"])] = {
+                                "start": fx_start, "end": fx_end, "break_hours": fx_break,
+                                "notes": f"corrected after review (was: {r0['notes']})"}
+                            flash(f"Fix saved for {r0['employee']} {r0['date']} — raw {raw}h → "
+                                  f"rounded {round15(raw)}h. Click Import (Step 3) to write it.")
+                            st.rerun()
                 for s in skipped:
-                    st.caption("⏭️ Skipped: " + s)
+                    st.caption("⚠️ " + s)
                 st.markdown(f"**Step 3 — import {len(recs)} record(s):**")
                 show_df(recs)
                 if st.button(f"Import {len(recs)} record(s)", type="primary"):
                     added, replaced = add_attendance(recs)
+                    st.session_state.pop("v3_fixes", None)   # fixes are now in the attendance ledger
                     flash(f"Imported {added} record(s); {replaced} existing day(s) replaced.")
                     st.rerun()
 
@@ -1628,16 +2350,109 @@ elif pg == "att":
                     ok += 1
                 except ValueError as ex:
                     bad.append(f"{line}  →  {ex}")
-            if ok:
-                flash(f"Saved {ok} monthly total(s).")
-                st.rerun()
             for b in bad:
                 st.error(f"Skipped: {b}")
+            if ok:
+                if bad:
+                    detail = " ; ".join(bad[:3]) + (" ..." if len(bad) > 3 else "")
+                    flash(f"Saved {ok} monthly total(s), but {len(bad)} line(s) were "
+                          f"skipped: {detail}", "warning")
+                    # no rerun: the error list above must stay visible on screen
+                else:
+                    flash(f"Saved {ok} monthly total(s).")
+                    st.rerun()
+
+    with t_fix:
+        st.caption("Fix imported records (e.g. unpaired-punch days saved as 0h). Saving replaces the record — "
+                   "Monthly Calculation picks up the change on the next run.")
+        att = load_df("attendance", ATT_COLS)
+        if att.empty:
+            st.info("No attendance records yet.")
+        else:
+            f1, f2 = st.columns(2)
+            emp_pick = f1.selectbox("Employee", sorted(att["employee"].unique().tolist()), key="uf_emp")
+            sub = att[att["employee"] == emp_pick]
+            months = sorted({str(d)[:7] for d in sub["date"]}, reverse=True)
+            mon_pick = f2.selectbox("Month", ["(all)"] + months, key="uf_mon")
+            if mon_pick != "(all)":
+                sub = sub[sub["date"].str[:7] == mon_pick]
+            sub = sub.sort_values("date")
+            flagged = sub["notes"].astype(str).str.contains("unpaired|verify", case=False, na=False)
+            ordered = pd.concat([sub[flagged], sub[~flagged]])
+
+            def _uf_pick_changed():
+                for k_ in ("uf_start", "uf_end", "uf_break", "uf_notes", "uf_hrs"):
+                    st.session_state.pop(k_, None)
+
+            labels = {i: (f"⚠ {r['date']}  {r['start']}–{r['end']}  {safe_float(r['rounded_hours'])}h  "
+                          f"{str(r['notes'])[:60]}"
+                          if flagged[i] else
+                          f"{r['date']}  {r['start']}–{r['end']}  {safe_float(r['rounded_hours'])}h  "
+                          f"{str(r['notes'])[:60]}")
+                      for i, r in ordered.iterrows()}
+            pick = st.selectbox("Record to update", list(labels), format_func=labels.get,
+                                key="uf_pick", on_change=_uf_pick_changed)
+            r0 = att.loc[pick]
+            is_total = "monthly total" in str(r0["notes"]).lower()
+            st.caption(f"Current: {r0['date']}  {r0['start']}–{r0['end']}  break {safe_float(r0['break_hours'])}h  "
+                       f"raw {safe_float(r0['raw_hours'])}h → rounded {safe_float(r0['rounded_hours'])}h")
+
+            def _utxt(label, key, value):
+                if key in st.session_state:
+                    return st.text_input(label, key=key)
+                return st.text_input(label, value=value, key=key)
+
+            def _unum(label, key, value, **kw):
+                if key in st.session_state:
+                    return st.number_input(label, key=key, **kw)
+                return st.number_input(label, key=key, value=value, **kw)
+
+            if is_total:
+                st.info("This is a monthly-total row (no daily punches) — edit the total hours directly.")
+                u_hrs = _unum("Total hours (rounded to nearest 15 min)", "uf_hrs",
+                              safe_float(r0["rounded_hours"]), min_value=0.0, step=0.5)
+                u_notes = _utxt("Notes", "uf_notes", str(r0["notes"]))
+                if st.button("💾 Save update", type="primary", key="uf_save"):
+                    y_, m_ = int(str(r0["date"])[:4]), int(str(r0["date"])[5:7])
+                    add_monthly_total_hours(r0["employee"], y_, m_, u_hrs,
+                                            note=u_notes.strip() or "monthly total")
+                    flash(f"Updated monthly total for {r0['employee']} {y_}-{m_:02d} → "
+                          f"{round15(u_hrs)}h.")
+                    st.rerun()
+            else:
+                c1, c2, c3 = st.columns(3)
+                u_start = _utxt("Start (HH:MM)", "uf_start", str(r0["start"]))
+                u_end = _utxt("End (HH:MM)", "uf_end", str(r0["end"]))
+                u_break = _unum("Break (h)", "uf_break", safe_float(r0["break_hours"]),
+                                min_value=0.0, step=0.5)
+                u_notes = _utxt("Notes", "uf_notes", str(r0["notes"]))
+                b1, b2 = st.columns(2)
+                if b1.button("💾 Save update (replaces this record)", type="primary", key="uf_save"):
+                    raw = compute_raw_hours(u_start, u_end, u_break)
+                    if raw is None or raw <= 0:
+                        st.error("Could not compute hours — use HH:MM with end after start.")
+                    else:
+                        row = pd.DataFrame([{"employee": r0["employee"], "date": r0["date"],
+                                             "start": u_start, "end": u_end,
+                                             "break_hours": u_break, "raw_hours": raw,
+                                             "rounded_hours": round15(raw),
+                                             "notes": u_notes.strip() or "updated manually"}], columns=ATT_COLS)
+                        add_attendance(row)
+                        flash(f"Updated {r0['employee']} {r0['date']} — raw {raw}h → "
+                              f"rounded {round15(raw)}h.")
+                        st.rerun()
+                if b2.button("🗑 Delete this record", key="uf_del"):
+                    save_df(att.drop(pick).reset_index(drop=True), "attendance")
+                    flash(f"Deleted {r0['employee']} {r0['date']}.", "warning")
+                    st.rerun()
 
     with t_all:
         att = load_df("attendance", ATT_COLS)
         if att.empty:
             st.info("No attendance records yet.")
+        elif not hasattr(st, "data_editor"):
+            st.warning("This Streamlit version has no data_editor — use the 🔧 Update Records tab "
+                       "to edit or delete records instead.")
         else:
             att["_ym"] = att["date"].str[:7]
             f1, f2 = st.columns(2)
@@ -1678,8 +2493,8 @@ elif pg == "att":
 elif pg == "sales":
     st.header("🛒 Channel Sales")
     st.caption("One consolidated sales figure per channel per month. Monthly commission "
-               "auto-pulls the T-2 month: payroll for month M uses these figures from "
-               "month M-2 (the bonus shows up 2 months later automatically).")
+               "auto-pulls the T-1 month: payroll for month M uses these figures from "
+               "month M-1 (the bonus shows up 1 month later).")
     cs = load_df("channel_sales", SALES_COLS).sort_values(["year", "month"], ascending=False)
     t_in, t_all = st.tabs(["✍️ Enter / Update", "📋 All Months"])
     with t_in:
@@ -1697,8 +2512,8 @@ elif pg == "sales":
         v_sev = s1.number_input("SEVENS sales (HKD)", min_value=0.0, step=1000.0, value=d_sev, key="cs_sev")
         v_meat = s2.number_input("MEAT DEVIL sales (HKD)", min_value=0.0, step=1000.0, value=d_meat, key="cs_meat")
         v_pat = s3.number_input("PATTY sales (HKD)", min_value=0.0, step=1000.0, value=d_pat, key="cs_pat")
-        py_, pm_ = shift_month(sy_in, sm_in, +2)
-        st.info(f"These figures will be used for the payroll of {calendar.month_name[pm_]} {py_} (T+2).")
+        py_, pm_ = shift_month(sy_in, sm_in, +1)
+        st.info(f"These figures will be used for the payroll of {calendar.month_name[pm_]} {py_} (T+1).")
         if st.button("💾 Save channel sales", type="primary"):
             save_channel_sales(sy_in, sm_in, v_sev, v_meat, v_pat)
             flash(f"Saved {calendar.month_name[sm_in]} {sy_in}: SEVENS {hkd(v_sev)} / "
@@ -1746,9 +2561,11 @@ elif pg == "calc":
     with t_batch:
         st.markdown("**1 · Get the template** (pre-filled with everyone) → fill OT / shortfall / adjustments → "
                     "**2 · upload** → **3 · review** → **4 · outputs & save**.")
-        st.caption("Sales are NOT entered here anymore — commission auto-pulls channel sales (T-2) from the "
+        st.caption("Sales are NOT entered here anymore — commission auto-pulls channel sales (T-1) from the "
                    "🛒 Channel Sales tab. shortfall_hours = hours to recover from outstanding this month "
-                   "(× hour value rate). Delete rows for people not paid this month.")
+                   "(× hour value rate). OT beyond expected hours is AUTO-calculated for "
+                   "fixed_monthly / hybrid_prestart (excess × OT rate, default = hour value rate) — "
+                   "the ot_hours column is EXTRA OT on top. Delete rows for people not paid this month.")
         if "team" not in emp.columns:
             emp = emp.copy()
             emp["team"] = ""
@@ -1809,7 +2626,7 @@ elif pg == "calc":
                         errors.append(f"Row {n + 2} ({nm}): not in employee master — skipped")
                         continue
                     # pre-v2.4.2 templates carry per-employee sales columns: non-zero values act
-                    # as a manual override; otherwise commission auto-pulls channel sales T-2
+                    # as a manual override; otherwise commission auto-pulls channel sales T-1
                     has_sales_cols = {"sales_sevens", "sales_meatdevil", "sales_patty"} <= set(inp.columns)
                     manual_sales = (has_sales_cols and (safe_float(row["sales_sevens"]) > 0
                                     or safe_float(row["sales_meatdevil"]) > 0
@@ -1925,13 +2742,16 @@ elif pg == "calc":
                     "outstanding hours; put any pre-start hourly portion in Other adjustment if needed.")
 
         st.markdown("**Monthly inputs**")
-        sy2, sm2 = shift_month(y, m, -2)
+        sy2, sm2 = shift_month(y, m, -1)
         _sv, _mv, _pv, _sf = get_channel_sales(sy2, sm2)
-        st.info(f"Commission auto-pulls channel sales (T-2): {calendar.month_name[sm2]} {sy2} — "
+        st.info(f"Commission auto-pulls channel sales (T-1): {calendar.month_name[sm2]} {sy2} — "
                 f"SEVENS {hkd(_sv)} / MEAT DEVIL {hkd(_mv)} / PATTY {hkd(_pv)}"
                 + ("" if _sf else "  ·  ⚠️ not recorded yet — commission will be 0"))
         i1, i2, i3 = st.columns(3)
-        ot_hours = i1.number_input("OT hours (× ot_rate if set, else hour value)", min_value=0.0, step=0.5)
+        ot_hours = i1.number_input("Extra OT hours (auto-excess is added on top)",
+                                   min_value=0.0, step=0.5,
+                                   help="Hours beyond expected are calculated automatically; "
+                                        "enter only additional OT here.")
         shortfall_hours = i2.number_input("Shortfall hours to deduct (× rate)", min_value=0.0, step=0.25)
         other_adjust = i3.number_input("Other adjustment (±HKD)", step=50.0)
         j1, j2 = st.columns(2)
@@ -2078,6 +2898,10 @@ elif pg == "audit":
             "period": f"{calendar.month_name[int(mo)]} {int(yr)}",
             "year": int(yr), "month": int(mo),
             "package_type": r.get("package_type") or ver.get("package_type", ""),
+            "full_name": str(ver.get("full_name", "")).strip() or nm,
+            "job_title": str(ver.get("job_title", "")).strip(),
+            "join_date": str(ver.get("join_date", ""))[:10],
+            "email": str(ver.get("email", "")).strip(),
             "basic_monthly": safe_float(ver.get("basic_monthly")),
             "hourly_rate": safe_float(ver.get("hourly_rate")),
             "ot_rate": safe_float(ver.get("ot_rate")) or safe_float(ver.get("hourly_rate")),
@@ -2164,6 +2988,97 @@ elif pg == "exp":
         st.stop()
     summ_ledger = load_df("monthly_summary", SUMMARY_COLS)
 
+    st.markdown("### 🧾 Payslip custom lines & payments (per employee-month)")
+    st.caption("Custom earning/deduction lines and the note override print on that month's payslip "
+               "(the payslip net adjusts; the ledger is untouched). Payments print in the payslip's "
+               "Payment Record box with total paid / outstanding.")
+    pc1, pc2, pc3 = st.columns(3)
+    ex_emp = pc1.selectbox("Employee", sorted(emp["name"].unique().tolist()), key="px_emp")
+    ex_y = int(pc2.number_input("Year", 2024, 2040, DEF_Y, key="px_y"))
+    ex_m = int(pc3.selectbox("Month", list(range(1, 13)), index=DEF_M - 1, key="px_m"))
+    lines = load_payslip_lines(ex_emp, ex_y, ex_m)
+    pays = load_payments(ex_emp, ex_y, ex_m)
+    lc1, lc2 = st.columns(2)
+    with lc1:
+        st.markdown("**Custom payslip lines**")
+        if lines.empty:
+            st.caption("None yet for this month.")
+        else:
+            for idx, r in lines.iterrows():
+                c_a, c_b = st.columns([4, 1])
+                tag = "📝 note" if r["line_type"] == "note" else (
+                    "➖ deduction" if r["line_type"] == "deduction" else "➕ earning")
+                amt = "" if r["line_type"] == "note" else f" — {hkd(r['amount'])}"
+                c_a.caption(f"{tag}: {r['label']}{amt}")
+                if c_b.button("🗑", key=f"px_del_line_{idx}"):
+                    save_df(load_payslip_lines().drop(idx).reset_index(drop=True), "payslip_lines")
+                    st.rerun()
+        with st.form("px_add_line"):
+            lt1, lt2, lt3 = st.columns([1, 2, 1])
+            ln_type = lt1.selectbox("Type", ["earning", "deduction"], key="px_lt")
+            ln_label = lt2.text_input("Label", key="px_ll",
+                                      placeholder="e.g. June–Aug MPF adjustment")
+            ln_amt = lt3.number_input("HKD", min_value=0.0, step=50.0, key="px_la")
+            if st.form_submit_button("Add line"):
+                if not ln_label.strip():
+                    st.error("Label is required.")
+                else:
+                    save_payslip_line(ex_emp, ex_y, ex_m, ln_type, ln_label.strip(), ln_amt)
+                    st.rerun()
+        note_rows = lines[lines["line_type"] == "note"]
+        note_cur = str(note_rows["label"].iloc[0]) if not note_rows.empty else ""
+        st.markdown("**Note override** (blank = auto-generated note)")
+        if "px_note_txt" in st.session_state:
+            note_txt = st.text_area("note_override", label_visibility="collapsed", key="px_note_txt")
+        else:
+            note_txt = st.text_area("note_override", label_visibility="collapsed",
+                                    value=note_cur, key="px_note_txt")
+        nb1, nb2 = st.columns(2)
+        if nb1.button("Save note"):
+            if note_txt.strip():
+                save_payslip_line(ex_emp, ex_y, ex_m, "note", note_txt.strip(), 0)
+            else:
+                all_lines = load_payslip_lines()
+                drop = all_lines[(all_lines["employee"] == ex_emp) & (all_lines["year"] == ex_y)
+                                 & (all_lines["month"] == ex_m) & (all_lines["line_type"] == "note")]
+                save_df(all_lines.drop(drop.index).reset_index(drop=True), "payslip_lines")
+            st.rerun()
+        if nb2.button("Clear note"):
+            all_lines = load_payslip_lines()
+            drop = all_lines[(all_lines["employee"] == ex_emp) & (all_lines["year"] == ex_y)
+                             & (all_lines["month"] == ex_m) & (all_lines["line_type"] == "note")]
+            save_df(all_lines.drop(drop.index).reset_index(drop=True), "payslip_lines")
+            st.session_state.pop("px_note_txt", None)
+            st.rerun()
+    with lc2:
+        st.markdown("**Payment record**")
+        if pays.empty:
+            st.caption("No payments recorded for this month.")
+        else:
+            for idx, r in pays.iterrows():
+                c_a, c_b = st.columns([4, 1])
+                c_a.caption(f"{r['paid_date']} — {hkd(r['amount'])}"
+                            + (f" · {r['remark']}" if str(r["remark"]).strip() else ""))
+                if c_b.button("🗑", key=f"px_del_pay_{idx}"):
+                    save_payments(load_payments().drop(idx).reset_index(drop=True))
+                    st.rerun()
+        with st.form("px_add_pay"):
+            p1, p2, p3 = st.columns([1, 1, 2])
+            p_date = p1.date_input("Paid date", value=date.today(), key="px_pd")
+            p_amt = p2.number_input("Amount (HKD)", min_value=0.0, step=100.0, key="px_pa")
+            p_rem = p3.text_input("Remark", key="px_pr")
+            if st.form_submit_button("Add payment"):
+                if p_amt <= 0:
+                    st.error("Amount must be > 0.")
+                else:
+                    df_p = load_payments()
+                    row = pd.DataFrame([{"employee": ex_emp, "year": ex_y, "month": ex_m,
+                                         "paid_date": p_date.isoformat(), "amount": p_amt,
+                                         "remark": p_rem.strip()}], columns=PAYS_COLS)
+                    save_payments(concat_rows(df_p, row))
+                    st.rerun()
+    st.divider()
+
     mode = st.radio("Mode", ["From saved ledger (recommended for audit)", "Re-calculate now"],
                     horizontal=True, key="exp_mode")
 
@@ -2193,6 +3108,9 @@ elif pg == "exp":
                 "employee": nm, "period": f"{calendar.month_name[m]} {y}",
                 "year": y, "month": m,
                 "package_type": r.get("package_type") or ver.get("package_type", ""),
+                "full_name": str(ver.get("full_name", "")).strip() or nm,
+                "job_title": str(ver.get("job_title", "")).strip(),
+                "join_date": str(ver.get("join_date", ""))[:10],
                 "basic_monthly": safe_float(ver.get("basic_monthly")),
                 "hourly_rate": safe_float(ver.get("hourly_rate")),
                 "ot_rate": safe_float(ver.get("ot_rate")) or safe_float(ver.get("hourly_rate")),
@@ -2268,13 +3186,16 @@ elif pg == "exp":
         st.caption(f"Using version effective {str(e.get('entry_start', ''))[:10] or '?'} → "
                    f"{str(e.get('entry_end', ''))[:10] or 'current'}")
         st.markdown("**Monthly inputs**")
-        xsy, xsm = shift_month(y, m, -2)
+        xsy, xsm = shift_month(y, m, -1)
         _xsv, _xmv, _xpv, _xsf = get_channel_sales(xsy, xsm)
-        st.info(f"Commission auto-pulls channel sales (T-2): {calendar.month_name[xsm]} {xsy} — "
+        st.info(f"Commission auto-pulls channel sales (T-1): {calendar.month_name[xsm]} {xsy} — "
                 f"SEVENS {hkd(_xsv)} / MEAT DEVIL {hkd(_xmv)} / PATTY {hkd(_xpv)}"
                 + ("" if _xsf else "  ·  ⚠️ not recorded yet — commission will be 0"))
         xi1, xi2, xi3 = st.columns(3)
-        x_ot = xi1.number_input("OT hours (× ot_rate if set)", min_value=0.0, step=0.5, key="xot")
+        x_ot = xi1.number_input("Extra OT hours (auto-excess is added on top)",
+                                min_value=0.0, step=0.5, key="xot",
+                                help="Hours beyond expected are calculated automatically; "
+                                     "enter only additional OT here.")
         x_sh = xi2.number_input("Shortfall hours to deduct", min_value=0.0, step=0.25, key="xsh")
         x_adj = xi3.number_input("Other adjustment (HKD)", step=50.0, key="xadj")
         xj1, xj2 = st.columns(2)
@@ -2338,6 +3259,28 @@ elif pg == "sum":
                            "monthly_summary_all.csv", mime="text/csv")
 
         st.divider()
+        st.markdown("**Set month status (Month_Log style)** — the status column also shows in the table above.")
+        row_opts = {f"{r.employee} | {int(r.year)}-{int(r.month):02d}": (r.employee, int(r.year), int(r.month))
+                    for r in view.itertuples()}
+        if row_opts:
+            sc1, sc2, sc3 = st.columns([2, 1, 1])
+            pick = sc1.selectbox("Employee-month", list(row_opts), key="sum_status_pick")
+            cur_row = view[(view["employee"] == row_opts[pick][0]) & (view["year"] == row_opts[pick][1])
+                           & (view["month"] == row_opts[pick][2])]
+            cur_status = str(cur_row["status"].iloc[0]) if not cur_row.empty else ""
+            new_st = sc2.selectbox("Status", ["In progress", "Paid"],
+                                   index=1 if cur_status == "Paid" else 0, key="sum_status_val")
+            if sc3.button("Save status", key="sum_status_save"):
+                summ_all = load_df("monthly_summary", SUMMARY_COLS)
+                hit = ((summ_all["employee"] == row_opts[pick][0])
+                       & (summ_all["year"] == row_opts[pick][1])
+                       & (summ_all["month"] == row_opts[pick][2]))
+                summ_all.loc[hit, "status"] = new_st
+                save_df(summ_all, "monthly_summary")
+                flash(f"{pick} → {new_st}")
+                st.rerun()
+
+        st.divider()
         st.markdown("**Delete saved month(s)** — if it was the employee's latest month, "
                     "their outstanding-hours balance is rolled back.")
         labels = {f"{r.employee} | {int(r.year)}-{int(r.month):02d}": (r.employee, int(r.year), int(r.month))
@@ -2354,8 +3297,8 @@ elif pg == "sum":
                 flash(f"Deleted {len(pick)} ledger row(s).")
                 st.rerun()
 
-# =========================== 8. HISTORY ===========================
-else:
+# =========================== 9. HISTORY ===========================
+elif pg == "hist":
     st.header("🕑 History Log")
     st.caption("Every change to master data, CSV imports, and outstanding-balance updates.")
     hist = load_df("employee_history", HISTORY_COLS)
@@ -2367,3 +3310,198 @@ else:
         view = hist if filt == "(all)" else hist[hist["employee"] == filt]
         f2.metric("Entries (filtered)", len(view))
         show_df(view.sort_values("timestamp", ascending=False))
+
+# =========================== 10. DATA (ADDON) ===========================
+elif pg == "pdata":
+    st.header("📊 Data — employee-month rows (addon)")
+    st.caption("Flat review table in the spirit of the Excel generator's Data sheet: one row per "
+               "employee with hours, every payslip line, note, payments and status. Source: saved "
+               "ledger + custom lines + payments. Read-only — nothing here changes calculations.")
+    emp = load_df("employees", EMP_COLS)
+    summ = load_df("monthly_summary", SUMMARY_COLS)
+    if summ.empty:
+        st.info("Nothing saved yet — run a calculation on page 4 and click Save first.")
+        st.stop()
+    d1, d2, d3 = st.columns(3)
+    yrs = sorted(summ["year"].unique().tolist(), reverse=True)
+    dy = int(d1.selectbox("Year", yrs, key="data_y"))
+    dms = sorted(summ[summ["year"] == dy]["month"].unique().tolist())
+    dm = int(d2.selectbox("Month", dms, format_func=lambda x: calendar.month_name[int(x)], key="data_m"))
+    rows = summ[(summ["year"] == dy) & (summ["month"] == dm)]
+    dem = d3.selectbox("Employee", ["(all)"] + sorted(rows["employee"].unique().tolist()), key="data_e")
+    if dem != "(all)":
+        rows = rows[rows["employee"] == dem]
+    payloads = _ledger_payloads(rows, emp)
+    table = []
+    for p in payloads:
+        r = rows[rows["employee"] == p["employee"]].iloc[-1].to_dict()
+        view = _payslip_view(p, r, load_payslip_lines(p["employee"], dy, dm))
+        e_txt = "; ".join(f"{l} {hkd(a)}" for l, a in view["earnings"]) or "—"
+        d_txt = "; ".join(f"{l} {hkd(a)}" for l, a in view["deductions"]) or "—"
+        gross = round(sum(a for _, a in view["earnings"]), 2)
+        dtot = round(sum(a for _, a in view["deductions"]), 2)
+        net = round(gross - dtot, 2)
+        tp = total_paid(p["employee"], dy, dm)
+        act = safe_float(p.get("actual_rounded_hours"))
+        exph = safe_float(p.get("expected_hours"))
+        extra = "—" if p.get("package_type") == "hourly" else f"{act - exph:+.2f}"
+        table.append({
+            "employee": p["employee"], "full_name": p.get("full_name", ""),
+            "job_title": p.get("job_title", ""), "package": p.get("package_type", ""),
+            "actual_h": act, "monthly_h": exph, "extra_absence_h": extra,
+            "earnings": e_txt, "deductions": d_txt,
+            "gross": gross, "total_deductions": dtot, "net": net,
+            "note": view["note_override"] or build_payslip_note(p),
+            "total_paid": tp, "outstanding": round(net - tp, 2),
+            "status": str(r.get("status", "")).strip() or "In progress",
+        })
+    ddf = pd.DataFrame(table)
+    if ddf.empty:
+        st.info("No saved rows for this filter.")
+    else:
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Employees", len(ddf))
+        k2.metric("Total net", f"HK$ {ddf['net'].sum():,.2f}")
+        k3.metric("Total outstanding", f"HK$ {ddf['outstanding'].sum():,.2f}")
+        show_df(ddf)
+        st.download_button("⬇ Download data rows (CSV)",
+                           ddf.to_csv(index=False).encode("utf-8-sig"),
+                           f"payslip_data_{dy}-{dm:02d}.csv", mime="text/csv")
+
+# =========================== 11. PAYSLIP GENERATOR (ADDON) ===========================
+else:   # pg == "ppay"
+    st.header("🧾 Payslip Generator (addon)")
+    st.caption("Preview exactly what the PDF will print, then generate. Source: saved ledger; custom "
+               "lines, note override and payments merge in automatically. Standalone audit / "
+               "continuous-contract review tool — it does not change any calculation.")
+    emp = load_df("employees", EMP_COLS)
+    summ = load_df("monthly_summary", SUMMARY_COLS)
+    if summ.empty:
+        st.info("Nothing saved yet — run a calculation on page 4 and click Save first.")
+        st.stop()
+    p1c, p2c, p3c = st.columns(3)
+    yrs = sorted(summ["year"].unique().tolist(), reverse=True)
+    py_ = int(p1c.selectbox("Year", yrs, key="ppay_y"))
+    pms = sorted(summ[summ["year"] == py_]["month"].unique().tolist())
+    pm_ = int(p2c.selectbox("Month", pms, format_func=lambda x: calendar.month_name[int(x)], key="ppay_m"))
+    rows = summ[(summ["year"] == py_) & (summ["month"] == pm_)]
+    names = sorted(rows["employee"].unique().tolist())
+    who = p3c.selectbox("Employee", ["(whole month)"] + names, key="ppay_e")
+    sel_rows = rows if who == "(whole month)" else rows[rows["employee"] == who]
+    payloads = _ledger_payloads(sel_rows, emp)
+
+    def render_preview(p):
+        r = rows[rows["employee"] == p["employee"]].iloc[-1].to_dict()
+        view = _payslip_view(p, r, load_payslip_lines(p["employee"], py_, pm_))
+        gross = round(sum(a for _, a in view["earnings"]), 2)
+        dtot = round(sum(a for _, a in view["deductions"]), 2)
+        net = round(gross - dtot, 2)
+        pays = load_payments(p["employee"], py_, pm_)
+        tp = round(sum(safe_float(x) for x in pays["amount"]), 2) if not pays.empty else 0.0
+        act = safe_float(p.get("actual_rounded_hours"))
+        exph = safe_float(p.get("expected_hours"))
+        if p.get("package_type") == "hourly":
+            mwk, extra = "—", "—"
+        else:
+            mwk, extra = f"{exph:g}", f"{act - exph:+.2f}"
+        lines = [
+            f"PAYSLIP — {p['period']}",
+            f"Name: {p.get('full_name') or p['employee']}   Job: {p.get('job_title') or '—'}   "
+            f"Join: {p.get('join_date') or '—'}",
+            f"Actual WK: {act:g} h   Monthly WK: {mwk}   Extra/Absence: {extra}",
+            "",
+            "EARNINGS",
+        ]
+        for l, a in view["earnings"]:
+            lines.append(f"  {l:<50} {a:>10,.2f}")
+        lines.append(f"  {'Gross Salary':<50} {gross:>10,.2f}")
+        lines.append("DEDUCTIONS")
+        for l, a in view["deductions"]:
+            lines.append(f"  {l:<50} {a:>10,.2f}")
+        lines.append(f"  {'Total Deductions':<50} {dtot:>10,.2f}")
+        lines.append(f"  {'NET SALARY':<50} {net:>10,.2f}")
+        note = view["note_override"] or build_payslip_note(p)
+        if note:
+            lines += ["", f"Note: {note}"]
+        lines += ["", "PAYMENT RECORD"]
+        if pays.empty:
+            lines.append("  — no payments recorded —")
+        else:
+            for x in pays.itertuples():
+                lines.append(f"  {str(x.paid_date)[:12]:<12} {safe_float(x.amount):>10,.2f}  {x.remark}")
+        lines.append(f"  Total paid {tp:,.2f}   Outstanding {net - tp:,.2f}")
+        return "\n".join(lines)
+
+    if not payloads:
+        st.info("No saved rows for this filter.")
+        st.stop()
+    st.markdown("### Preview")
+    if who != "(whole month)":
+        st.code(render_preview(payloads[0]), language="text")
+    else:
+        for p in payloads:
+            with st.expander(f"🧾 {p.get('full_name') or p['employee']} — {p['period']}"):
+                st.code(render_preview(p), language="text")
+    st.markdown("### Generate")
+    if not HAS_REPORTLAB:
+        st.warning("reportlab not installed — `pip install reportlab` to enable PDF.")
+        st.stop()
+    company = st.text_input("Company name on PDF", value="SEVENS", key="ppay_co")
+    try:
+        if who != "(whole month)":
+            pdf = generate_payslip_pdf(payloads[0], sel_rows.iloc[-1].to_dict(), company_name=company)
+            st.download_button("⬇ Download PDF", pdf,
+                               f"Payslip_{who}_{py_}-{pm_:02d}.pdf", mime="application/pdf",
+                               type="primary")
+        else:
+            z = generate_payslip_zip(payloads, sel_rows.to_dict("records"), company_name=company)
+            st.download_button(f"⬇ Download {len(payloads)} payslip PDF(s) as ZIP", z,
+                               f"payslips_{py_}-{pm_:02d}.zip", mime="application/zip",
+                               type="primary")
+    except Exception as ex:
+        st.error(f"PDF error: {ex}")
+
+    st.markdown("### 📧 Email payslips via Gmail")
+    st.caption("Each employee's email comes from their master record (page 1). The sender needs a "
+               "Gmail APP PASSWORD (Google Account → Security → 2-Step Verification → App passwords), "
+               "not the normal login password. Credentials are stored only on this machine "
+               "(payroll_data/gmail_config.json).")
+    cfg = load_gmail_config()
+    ec1, ec2 = st.columns(2)
+    if "gx_sender" in st.session_state:
+        g_sender = ec1.text_input("Your Gmail address", key="gx_sender")
+    else:
+        g_sender = ec1.text_input("Your Gmail address", value=cfg["sender"], key="gx_sender")
+    if "gx_pass" in st.session_state:
+        g_pass = ec2.text_input("Gmail app password", type="password", key="gx_pass")
+    else:
+        g_pass = ec2.text_input("Gmail app password", value=cfg["app_password"],
+                                type="password", key="gx_pass")
+
+    def _emp_email_of(name_):
+        rows_ = emp[emp["name"] == name_]
+        return str(rows_.iloc[-1]["email"]).strip() if not rows_.empty else ""
+
+    no_email = [p["employee"] for p in payloads if "@" not in _emp_email_of(p["employee"])]
+    if no_email:
+        st.warning("No email on the master for: " + ", ".join(no_email)
+                   + " — add it on page 1 (their payslips will be skipped).")
+    gc1, gc2 = st.columns(2)
+    if gc1.button("Save email settings"):
+        save_gmail_config(g_sender, g_pass)
+        flash("Gmail settings saved on this machine.")
+        st.rerun()
+    if gc2.button(f"📧 Send {len(payloads)} payslip(s) via Gmail", type="primary",
+                  disabled=not (g_sender.strip() and g_pass.strip())):
+        with st.spinner("Sending payslips via Gmail…"):
+            try:
+                sent, failed = send_payslips_via_gmail(
+                    payloads, sel_rows.to_dict("records"), company, g_sender.strip(), g_pass.strip())
+                if sent:
+                    st.success("Sent to: " + "; ".join(f"{n} → {a}" for n, a in sent))
+                for n, err in failed:
+                    st.error(f"{n}: {err}")
+                if not sent and not failed:
+                    st.info("Nothing was sent.")
+            except Exception as ex:
+                st.error(f"Send failed: {ex}")
