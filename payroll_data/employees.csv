@@ -1,21 +1,28 @@
-name,full_name,job_title,team,join_date,entry_start,entry_end,change_reason,package_type,basic_monthly,hourly_rate,hours_per_day,work_pattern,travel_subsidy,subsidy_name,subsidy_amount,deduction_name,deduction_amount,ot_rate,comm_sevens_pct,comm_meatdevil_pct,comm_patty_pct,probation,shortfall_rule,mpf_employee_pct,mpf_employer_pct,mpf_started,mpf_start_date,mpf_enrollment_note,outstanding_hours,notes
-test,,,,2026-10-01,,,,hourly,0.0,75.0,4.0,5-day,0.0,,0.0,,0.0,75.0,0.0,0.0,0.0,True,pay_full_recover_next_month,5.0,5.0,False,2026-10-03,,0.0,
-Cherly,,,,2026-04-01,2026-06-01,2026-08-31,,fixed_monthly,18500.0,0.0,11.0,5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,False,,P&H 2025NOV,0.0,
-Natalie,,,,2026-04-01,2026-08-01,2026-10-02,,fixed_monthly,14000.0,0.0,8.0,5-day,400.0,self employed,700.0,,0.0,0.0,0.3,0.0,0.0,False,none,5.0,5.0,False,,,0.0,
-Angie,,,,2026-07-01,2026-07-01,2026-11-06,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,
-Natalie,,,,2026-04-01,2026-10-03,,,fixed_monthly,14000.0,0.0,8.0,5-day,500.0,self employed,700.0,,0.0,0.0,0.3,0.0,0.0,False,none,5.0,5.0,False,,,7.0,
-"Lau Wai Nai, Willy",,,,2026-08-01,2026-08-01,,,hourly,0.0,85.0,8.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,none,5.0,5.0,False,,,0.0,
-Jhonna,,,,2026-10-01,2026-10-01,,created from WeChat import,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-louis,,,,2026-10-01,2026-10-01,,created from WeChat import,hourly,75.0,0.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-丽,,,,2026-11-04,2026-11-04,,created from WeChat import,hourly,75.0,0.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-俊,,,,2026-10-01,2026-10-01,,created from WeChat import,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-Angie,,,,2026-07-01,2026-11-07,,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,2026-09-01,,0.0,
-Angie,,,,2026-07-01,2026-10-01,2026-11-06,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,2026-09-01,,0.0,
-Pujiati,,,,2026-08-01,2026-08-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-jhaz,,,,2026-09-01,2026-09-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-maya,,,,2026-09-01,2026-08-01,2026-08-31,,hourly,0.0,80.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-maya,,,,2026-09-01,2026-09-01,,,hourly,0.0,80.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-Lisa,,,,2026-07-01,2026-07-01,,,fixed_monthly,17000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-丽,,,,2026-11-04,2026-10-01,2026-11-03,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
-Cherly,,,,2026-04-01,2026-08-01,2026-08-31,,fixed_monthly,18500.0,0.0,11.0,5-day,400.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,,P&H 2025NOV,0.0,
-Cherly,,,,2026-04-01,2026-09-01,,,fixed_monthly,18500.0,0.0,11.0,5-day,400.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,,P&H 2025NOV,0.0,
+name,full_name,job_title,email,payment_method,team,join_date,entry_start,entry_end,change_reason,package_type,basic_monthly,hourly_rate,hours_per_day,work_pattern,travel_subsidy,subsidy_name,subsidy_amount,deduction_name,deduction_amount,ot_rate,comm_sevens_pct,comm_meatdevil_pct,comm_patty_pct,probation,shortfall_rule,mpf_employee_pct,mpf_employer_pct,mpf_started,mpf_start_date,mpf_enrollment_note,outstanding_hours,notes
+test,,,,,,2026-10-01,,,,hourly,0.0,75.0,4.0,5-day,0.0,,0.0,,0.0,75.0,0.0,0.0,0.0,True,pay_full_recover_next_month,5.0,5.0,False,2026-10-03,,0.0,
+Cherly,,,,,,2026-04-01,2026-06-01,2026-08-31,,fixed_monthly,18500.0,0.0,11.0,5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,False,,P&H 2025NOV,0.0,
+Natalie,,,,,,2026-04-01,2026-08-01,2026-10-02,,fixed_monthly,14000.0,0.0,8.0,5-day,400.0,self employed,700.0,,0.0,0.0,0.3,0.0,0.0,False,none,5.0,5.0,False,,,0.0,
+Angie,,,,,,2026-07-01,2026-07-01,2026-11-06,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,
+Natalie,,,,,,2026-04-01,2026-10-03,,,fixed_monthly,14000.0,0.0,8.0,5-day,500.0,self employed,700.0,,0.0,0.0,0.3,0.0,0.0,False,none,5.0,5.0,False,,,7.0,
+"Lau Wai Nai, Willy",,,,,,2026-08-01,2026-08-01,,,hourly,0.0,85.0,8.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,none,5.0,5.0,False,,,0.0,
+Jhonna,,,,,,2026-10-01,2026-10-01,,created from WeChat import,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+louis,,,,,,2026-10-01,2026-10-01,,created from WeChat import,hourly,75.0,0.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+丽,,,,,,2026-11-04,2026-11-04,,created from WeChat import,hourly,75.0,0.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+Angie,,,,,,2026-07-01,2026-11-07,,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,2026-09-01,,0.0,
+Angie,,,,,,2026-07-01,2026-10-01,2026-11-06,,fixed_monthly,18000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,2026-09-01,,0.0,
+Pujiati,,,,,,2026-08-01,2026-08-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+jhaz,,,,,,2026-09-01,2026-09-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+maya,,,,,,2026-09-01,2026-08-01,2026-08-31,,hourly,0.0,80.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+maya,,,,,,2026-09-01,2026-09-01,,,hourly,0.0,80.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+Lisa,,,,,,2026-07-01,2026-07-01,,,fixed_monthly,17000.0,0.0,11.0,5.5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+丽,,,,,,2026-11-04,2026-10-01,2026-11-03,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+Cherly,,,,,,2026-04-01,2026-08-01,2026-08-31,,fixed_monthly,18500.0,0.0,11.0,5-day,400.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,,P&H 2025NOV,0.0,
+Cherly,,,,,,2026-04-01,2026-09-01,,,fixed_monthly,18500.0,0.0,11.0,5-day,400.0,,0.0,,0.0,70.0,0.25,0.25,0.25,False,pay_full_recover_next_month,5.0,5.0,True,,P&H 2025NOV,0.0,
+kamala,,,,,,2026-10-01,2026-10-01,,,hourly,0.0,75.0,8.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,none,5.0,5.0,False,,,0.0,
+jerry,,,,,,2026-11-01,2026-11-01,,created from WeChat import,fixed_monthly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+良,,,,,,2026-11-01,2026-11-01,,created from WeChat import,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+mae,,,,,,2026-11-01,2026-12-03,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+dhana,,,,,,2026-11-01,2026-11-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+mae,,,,,,2026-11-01,2026-11-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+devi,,,,Cash,,2026-11-01,2026-11-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)
+俊,,,,Cheque,,2026-10-01,2026-10-01,,,hourly,0.0,75.0,0.0,5-day,0.0,,0.0,,0.0,0.0,0.0,0.0,0.0,False,pay_full_recover_next_month,5.0,5.0,False,,,0.0,created during attendance import (v3)

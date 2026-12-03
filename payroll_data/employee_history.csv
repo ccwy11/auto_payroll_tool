@@ -37,3 +37,25 @@ timestamp,employee,action,field,old_value,new_value,note
 2026-11-07 15:59:05,丽,create_version,entry_start,,2026-10-01,New version: no reason given
 2026-11-07 16:07:58,Cherly,create_version,entry_start,,2026-08-01,New version: no reason given
 2026-11-07 16:08:57,Cherly,update,travel_subsidy,0.0,400.0,Edit of version starting 2026-09-01
+2026-11-09 10:14:03,kamala,create_version,entry_start,,2026-10-01,New version: no reason given
+2026-12-03 10:24:41,devi,create,ALL,,import_v3,New employee created from WeChat import
+2026-12-03 10:24:55,dhana,create,ALL,,import_v3,New employee created from WeChat import
+2026-12-03 10:25:13,jerry,create,ALL,,import_v3,New employee created from WeChat import
+2026-12-03 10:25:30,mae,create,ALL,,import_v3,New employee created from WeChat import
+2026-12-03 10:25:55,良,create,ALL,,import_v3,New employee created from WeChat import
+2026-12-03 10:26:12,mae,update,entry_end,,2026-12-02,Closed by new version starting 2026-12-03: no reason given
+2026-12-03 10:26:12,mae,create_version,entry_start,,2026-12-03,New version: no reason given
+2026-12-03 10:26:38,dhana,update,change_reason,created from WeChat import,,Edit of version starting 2026-12-03
+2026-12-03 10:26:38,dhana,update,package_type,fixed_monthly,hourly,Edit of version starting 2026-12-03
+2026-12-03 10:26:52,dhana,create_version,entry_start,,2026-11-01,New version: no reason given
+2026-12-03 10:27:10,devi,update,change_reason,created from WeChat import,,Edit of version starting 2026-11-01
+2026-12-03 10:27:10,devi,update,package_type,fixed_monthly,hourly,Edit of version starting 2026-11-01
+2026-12-03 10:27:58,dhana,delete,ALL,version 2026-12-03,deleted,Version removed from master
+2026-12-03 10:28:24,dhana,update,join_date,2026-12-03,2026-11-01,Edit of version starting 2026-11-01
+2026-12-03 10:28:24,dhana,update,entry_end,2026-12-02,,Edit of version starting 2026-11-01
+2026-12-03 10:28:58,mae,update,entry_end,2026-12-02,,Edit of version starting 2026-11-01
+2026-12-03 10:28:58,mae,update,change_reason,created from WeChat import,,Edit of version starting 2026-11-01
+2026-12-03 10:28:58,mae,update,package_type,fixed_monthly,hourly,Edit of version starting 2026-11-01
+2026-12-03 11:42:28,devi,update,payment_method,,Cash,Edit of version starting 2026-11-01
+2026-12-03 11:43:04,俊,update,payment_method,,Cheque,Edit of version starting 2026-10-01
+2026-12-03 11:43:04,俊,update,change_reason,created from WeChat import,,Edit of version starting 2026-10-01

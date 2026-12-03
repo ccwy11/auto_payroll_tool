@@ -11,6 +11,21 @@ Monthly flow:
 Run:  streamlit run hk_payroll_app_v3_0.py
 Data persisted in ./payroll_data/ (next to this script) as CSV files.
 
+v3.3.0 (Google Sheets sync):
+  - NEW: Monthly Summary page → "Google Sheets sync" box. One-click push of (a) the full
+    monthly-summary ledger table and (b) the human-readable review block to a Google Sheet,
+    so both can be read online from any device (phone included) instead of only on the laptop.
+    Uses a Google service account (JSON pasted once, stored locally in payroll_data/) via
+    gspread — run "pip install gspread google-auth" first, and share the sheet with the
+    service-account email as Editor.
+
+v3.3.1 (HTML report export):
+  - NEW Monthly Summary → "🗂 Export HTML report": writes one styled payroll_YYYY-MM.html
+    (summary table + human-readable block) into any folder the laptop already syncs
+    (Google Drive / OneDrive / iCloud) — the sync client uploads it; readable in any phone
+    browser, forwardable via WhatsApp/email. Also adds an in-browser download of the same HTML.
+  - Google Sheets sync URL field no longer resets after saving settings.
+
 v3.2.0 (exact payslip PDF + Gmail delivery):
   - Payslip PDF rebuilt to replicate the team's Excel-generated payslip EXACTLY: plain
     black-on-white grid tables with grey section bars (SEVENS header + shop address,
@@ -194,7 +209,21 @@ HOLIDAYS = load_holidays()
 # MPF basis this app uses).
 MPF_MIN_RELEVANT_INCOME = 7100.0   # below this, the EMPLOYEE contribution is waived
 MPF_MAX_RELEVANT_INCOME = 30000.0  # above this, BOTH contributions are capped
+# Payslip header address per team (the team on the employee master decides the shop)
+TEAM_ADDRESSES = {
+    "sevens": "Shop B, Basehall 03, LG/F, 1 Connaught Pl, Central",
+    "kuro kare": "Kuro Kare — full address here",
+    "meat devil klb": "MEAT DEVIL KLB — full address here",
+}
+DEFAULT_SHOP_ADDRESS = TEAM_ADDRESSES["sevens"]
 
+
+def shop_address_for(team):
+    t = str(team or "").strip().lower()
+    for key, addr in TEAM_ADDRESSES.items():
+        if key in t:
+            return addr
+    return DEFAULT_SHOP_ADDRESS
 # ---------------------------------------------------------------------------
 # Column definitions
 # ---------------------------------------------------------------------------
@@ -204,7 +233,7 @@ NUMERIC_EMP_COLS = ["basic_monthly", "hourly_rate", "hours_per_day", "travel_sub
                     "mpf_employee_pct", "mpf_employer_pct", "outstanding_hours"]
 BOOL_EMP_COLS = ["probation", "mpf_started"]
 EMP_COLS = [
-    "name", "full_name", "job_title", "email", "team", "join_date", "entry_start", "entry_end", "change_reason",
+    "name", "full_name", "job_title", "email", "payment_method", "team", "join_date", "entry_start", "entry_end", "change_reason",
     "package_type", "basic_monthly", "hourly_rate",
     "hours_per_day", "work_pattern", "travel_subsidy",
     "subsidy_name", "subsidy_amount", "deduction_name", "deduction_amount",
@@ -459,6 +488,33 @@ def month_attendance(emp, year, month):
     d = pd.to_datetime(att["date"], errors="coerce")
     mask = (att["employee"].str.strip() == str(emp).strip()) & (d.dt.year == year) & (d.dt.month == month)
     return att[mask].copy()
+
+def absent_workdays(ver, year, month):
+    """Error-proof check: workdays the calendar expects (Mon-Fri full, Sat half for
+    5.5-day, minus gazetted holidays) that have NO attendance record at all.
+    Hourly staff are skipped. Returns [(iso_date, expected_hours), ...]."""
+    hpd = safe_float(ver.get("hours_per_day"), 8)
+    if ver.get("package_type") == "hourly" or hpd <= 0:
+        return []
+    pattern = ver.get("work_pattern") or "5-day"
+    a = month_attendance(ver["name"], year, month)
+    punched = {str(d)[:10] for d in a["date"]} if not a.empty else set()
+    out = []
+    for dd in range(1, calendar.monthrange(year, month)[1] + 1):
+        dt = date(year, month, dd)
+        if dt.isoformat() in HOLIDAYS:
+            continue
+        wd = dt.weekday()
+        if wd <= 4:
+            h = hpd
+        elif wd == 5 and pattern == "5.5-day":
+            h = hpd * 0.5
+        else:
+            continue
+        if dt.isoformat() not in punched:
+            out.append((dt.isoformat(), h))
+    return out
+
 
 
 def parse_wework_detail(uploaded_file, default_break=0.0):
@@ -829,7 +885,7 @@ def compute_monthly(e, y, m, sales_sevens=None, sales_meat=None, sales_patty=Non
                        "enrollment_note": str(e.get("mpf_enrollment_note", ""))},
                "notes": str(e.get("notes", "")),
                "hybrid_note": hybrid_note,
-               "shop_address": "Shop B, Basehall 03, LG/F, 1 Connaught Pl, Central"}
+             "shop_address": shop_address_for(e.get("team", ""))}
     return summary, payload
 
 
@@ -1290,6 +1346,7 @@ def _ledger_payloads(rows_df, emp):
             "full_name": str(ver.get("full_name", "")).strip() or nm,
             "job_title": str(ver.get("job_title", "")).strip(),
             "join_date": str(ver.get("join_date", ""))[:10],
+             "shop_address": shop_address_for(ver.get("team", "")),
             "email": str(ver.get("email", "")).strip(),
             "basic_monthly": safe_float(ver.get("basic_monthly")),
             "hourly_rate": safe_float(ver.get("hourly_rate")),
@@ -1343,9 +1400,9 @@ def generate_payslip_pdf(payload, summary=None, company_name="SEVENS"):
         raise RuntimeError("reportlab is not installed. pip install reportlab")
     emp_name = (payload or {}).get("employee") or (summary or {}).get("employee") or ""
     yy = int((payload or {}).get("year") or (summary or {}).get("year") or DEF_Y)
-    mm = int((payload or {}).get("month") or (summary or {}).get("month") or DEF_M)
-    custom = load_payslip_lines(emp_name, yy, mm)
-    pays = load_payments(emp_name, yy, mm)
+    mth = int((payload or {}).get("month") or (summary or {}).get("month") or DEF_M)
+    custom = load_payslip_lines(emp_name, yy, mth)
+    pays = load_payments(emp_name, yy, mth)
     view = _payslip_view(payload, summary, custom)
     earnings = list(view["earnings"])
     deductions = list(view["deductions"])
@@ -1441,7 +1498,7 @@ def generate_payslip_pdf(payload, summary=None, company_name="SEVENS"):
         c.drawString(ix[3] + 2 * mm, ry + 1.8 * mm, str(v2)[:22])
     y -= 3 * ROW_H + 7 * mm
 
-    # ---- earnings & deductions ----
+        # ---- earnings & deductions ----
     if y < 90 * mm:
         y = new_page()
     y = section_bar(y, "Earnings & Deductions")
@@ -1461,10 +1518,13 @@ def generate_payslip_pdf(payload, summary=None, company_name="SEVENS"):
     n_rows = n_body + 1   # + net row
     c.setLineWidth(0.5)
     for i in range(n_rows):
-        ry = y - (i + 1) * ROW_H
-        if y - (i + 1) * ROW_H < 52 * mm and i < n_rows - 1:
-            # draw continuation: finish current page, redraw headers
-            c.rect(margin, ry + (i + 0) * 0, 0, 0)  # no-op keep state simple
+        if y - ROW_H < 52 * mm and i < n_rows - 1:
+            # real page break: finish this page, continue on a fresh one
+            footer(f"{name} — {period} — continued")
+            c.showPage()
+            y = H - 22 * mm
+            y = section_bar(y, "Earnings & Deductions (cont.)")
+        ry = y - ROW_H
         c.setStrokeColor(BLACK)
         c.rect(margin, ry, ttw, ROW_H, fill=0, stroke=1)
         for x_ in cx[1:]:
@@ -1486,7 +1546,8 @@ def generate_payslip_pdf(payload, summary=None, company_name="SEVENS"):
             c.setFont("Helvetica-Bold", 9.5)
             c.drawString(cx[2] + 2 * mm, ry + 1.8 * mm, "Net Salary")
             c.drawRightString(cx[3] - 2 * mm, ry + 1.8 * mm, f"{net_show:,.2f}")
-    y -= n_rows * ROW_H + 7 * mm
+        y -= ROW_H
+    y -= 7 * mm
 
     # ---- note ----
     if y < 48 * mm:
@@ -1646,6 +1707,177 @@ def send_payslips_via_gmail(payloads, summaries, company_name, sender, app_passw
     return sent, failed
 
 
+# ---------------------------------------------------------------------------
+# v3.3.0 — Google Sheets sync (read the ledger & human summary online)
+# ---------------------------------------------------------------------------
+try:
+    import gspread
+    HAS_GSHEET = True
+except ImportError:
+    HAS_GSHEET = False
+
+GSHEETS_CONFIG_PATH = os.path.join(DATA_DIR, "gsheets_config.json")
+
+
+def load_gsheets_config():
+    try:
+        with open(GSHEETS_CONFIG_PATH) as f:
+            cfg = json.load(f)
+            return {"spreadsheet_url": str(cfg.get("spreadsheet_url", ""))}
+    except (OSError, ValueError):
+        return {"spreadsheet_url": ""}
+
+
+def save_gsheets_config(spreadsheet_url):
+    tmp = GSHEETS_CONFIG_PATH + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"spreadsheet_url": spreadsheet_url.strip()}, f)
+    os.replace(tmp, GSHEETS_CONFIG_PATH)
+
+
+def _gsheet_client():
+    if not HAS_GSHEET:
+        raise RuntimeError("gspread is not installed — run: pip install gspread google-auth")
+    sa_path = os.path.join(DATA_DIR, "service_account.json")
+    if not os.path.exists(sa_path):
+        raise RuntimeError("service account JSON missing — paste it in the Google Sheets sync box first.")
+    return gspread.service_account(filename=sa_path)
+
+
+def _open_worksheet(tab):
+    client = _gsheet_client()
+    key = load_gsheets_config()["spreadsheet_url"].strip()
+    if not key:
+        raise RuntimeError("No spreadsheet URL/ID saved yet.")
+    sh = client.open_by_url(key) if "/" in key else client.open_by_key(key)
+    try:
+        return sh.worksheet(tab)
+    except gspread.WorksheetNotFound:
+        return sh.add_worksheet(title=tab, rows=400, cols=60)
+
+
+def _cell(v):
+    if v is None or pd.isna(v):
+        return ""
+    if isinstance(v, float):
+        return round(v, 2)
+    return str(v)
+
+
+def sync_summary_to_gsheet(summ_df):
+    """Replace the 'Monthly Summary' tab with the full ledger table. Returns row count."""
+    ws = _open_worksheet("Monthly Summary")
+    ws.clear()
+    values = [[_cell(v) for v in row] for row in summ_df.itertuples(index=False, name=None)]
+    ws.update([list(summ_df.columns)] + values)
+    return len(values)
+
+
+def sync_human_to_gsheet(text, tab="Human Summary"):
+    """Replace a tab with the human-readable block (one cell, so line breaks are preserved)."""
+    ws = _open_worksheet(tab)
+    ws.clear()
+    ws.update_cell(1, 1, text)
+    return len(text)
+
+
+# ---------------------------------------------------------------------------
+# v3.3.1 — Option B: one-file HTML report into a folder you already sync
+# ---------------------------------------------------------------------------
+SHARE_COLS = ["employee", "package_type", "expected_hours", "actual_hours", "shortfall",
+              "basic_pay", "hourly_pay", "ot_pay", "comm_total", "travel",
+              "total_before_mpf", "mpf_employee", "total_after_mpf", "status"]
+SHARE_MONEY = {"expected_hours", "actual_hours", "shortfall", "basic_pay", "hourly_pay",
+               "ot_pay", "comm_total", "travel", "total_before_mpf", "mpf_employee",
+               "total_after_mpf"}
+HTML_EXPORT_CONFIG_PATH = os.path.join(DATA_DIR, "html_export_config.json")
+
+
+def load_html_export_config():
+    try:
+        with open(HTML_EXPORT_CONFIG_PATH) as f:
+            return {"folder": str(json.load(f).get("folder", ""))}
+    except (OSError, ValueError):
+        return {"folder": ""}
+
+
+def save_html_export_config(folder):
+    tmp = HTML_EXPORT_CONFIG_PATH + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"folder": folder.strip()}, f)
+    os.replace(tmp, HTML_EXPORT_CONFIG_PATH)
+
+
+def _share_table(rows_dicts):
+    df = pd.DataFrame(rows_dicts)
+    cols = [c for c in SHARE_COLS if c in df.columns]
+    df = df[cols].copy()
+    for c in df.columns:
+        if c in SHARE_MONEY:
+            df[c] = df[c].map(lambda v: f"{safe_float(v):,.2f}")
+        else:
+            df[c] = df[c].map(lambda v: str(v))
+    return df
+
+
+def build_html_report(summaries, payloads, year, month, company_name="SEVENS"):
+    """One-file styled HTML report: summary table + human-readable blocks (v3.3.1)."""
+    from html import escape
+    human = escape(format_team_human_summaries(payloads, summaries))
+    df = _share_table(summaries)
+    head = "".join(f"<th>{escape(str(c))}</th>" for c in df.columns)
+    rows_html = ""
+    for _, r in df.iterrows():
+        tds = "".join((f"<td class='num'>{r[c]}</td>" if c in SHARE_MONEY
+                       else f"<td>{escape(str(r[c]))}</td>") for c in df.columns)
+        rows_html += f"<tr>{tds}</tr>"
+    total_net = sum(safe_float(s.get("total_after_mpf")) for s in summaries)
+    total_gross = sum(safe_float(s.get("total_before_mpf")) for s in summaries)
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(company_name)} payroll {year}-{month:02d}</title>
+<style>
+body {{ font-family: -apple-system, 'Segoe UI', Arial, sans-serif; margin: 24px; color: #111; }}
+h1 {{ font-size: 20px; margin: 0 0 4px; }}
+h2 {{ font-size: 15px; margin: 24px 0 8px; border-bottom: 2px solid #333; padding-bottom: 4px; }}
+.meta {{ color: #666; font-size: 12px; margin-bottom: 16px; }}
+table {{ border-collapse: collapse; width: 100%; font-size: 13px; }}
+th, td {{ border: 1px solid #999; padding: 4px 8px; text-align: left; }}
+th {{ background: #eee; }}
+td.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+pre {{ background: #f7f7f7; border: 1px solid #ddd; padding: 12px; font-size: 13px;
+       overflow-x: auto; white-space: pre-wrap; }}
+</style></head><body>
+<h1>{escape(company_name)} — Payroll {calendar.month_name[month]} {year}</h1>
+<div class="meta">Generated {datetime.now().strftime("%Y-%m-%d %H:%M")} · {len(df)} employee(s) ·
+total before MPF HK$ {total_gross:,.2f} · total net HK$ {total_net:,.2f}</div>
+<h2>Summary table</h2>
+<table><tr>{head}</tr>{rows_html}</table>
+<h2>Human-readable summary</h2>
+<pre>{human}</pre>
+</body></html>"""
+
+
+def export_html_report(year, month, folder, company_name="SEVENS"):
+    """Write payroll_YYYY-MM.html into the given (synced) folder. Returns the path,
+    or None when no saved rows exist for the month."""
+    summ = load_df("monthly_summary", SUMMARY_COLS)
+    rows_df = summ[(summ["year"] == year) & (summ["month"] == month)]
+    if rows_df.empty:
+        return None
+    emp = load_df("employees", EMP_COLS)
+    payloads = _ledger_payloads(rows_df, emp)
+    html_txt = build_html_report(rows_df.to_dict("records"), payloads, year, month, company_name)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"payroll_{year}-{month:02d}.html")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(html_txt)
+    os.replace(tmp, path)
+    return path
+
+
 def generate_payslip_zip(payloads, summaries=None, company_name="SEVENS"):
     """ZIP of individual payslip PDFs. Returns bytes."""
     summ_by = {}
@@ -1697,7 +1929,7 @@ PAGES = {
 }
 with st.sidebar:
     st.title("🧾 HK Payroll")
-    st.caption("SEVENS · v3.2.0")
+    st.caption("SEVENS · v3.3.1")
     st.divider()
     page = st.radio("Go to", list(PAGES))
     st.divider()
@@ -1716,6 +1948,7 @@ FORM_DEFAULTS = {
     "ef_team": "(none)", "ef_team_new": "",
     "ef_join": date.today(), "ef_pkg": "fixed_monthly",
     "ef_entry_start": date.today(), "ef_entry_end": "", "ef_reason": "",
+    "ef_pay_method": "Bank transfer",
     "ef_basic": 0.0, "ef_hr": 0.0, "ef_hpd": 8.0, "ef_pattern": "5-day",
     "ef_travel": 0.0, "ef_ot": 0.0, "ef_cs": 0.0, "ef_cm": 0.0, "ef_cp": 0.0,
     "ef_prob": False, "ef_rule": "none",
@@ -1743,6 +1976,7 @@ def _load_preset():
         "ef_email": str(p.get("email", "")),
         "ef_team": (str(p["team"]).strip() or "(none)"), "ef_team_new": "",
         "ef_join": to_date(p["join_date"]), "ef_pkg": p["package_type"] or "fixed_monthly",
+        "ef_pay_method": (str(p.get("payment_method", "")).strip() or "Bank transfer"),
         "ef_basic": safe_float(p["basic_monthly"]), "ef_hr": safe_float(p["hourly_rate"]),
         "ef_hpd": safe_float(p["hours_per_day"], 8), "ef_pattern": p["work_pattern"] or "5-day",
         "ef_travel": safe_float(p["travel_subsidy"]), "ef_ot": safe_float(p["ot_rate"]),
@@ -1912,6 +2146,8 @@ if pg == "emp":
                                        placeholder="e.g. Kitchen Helper")
             email = c3f.text_input("Email (for payslip delivery)", key="ef_email",
                                    placeholder="name@gmail.com")
+            pay_method = st.selectbox("Payment preference", ["Bank transfer", "Cheque", "Cash"],
+                                      key="ef_pay_method")
             st.markdown("**Versioning** — promotions & rate changes create a NEW entry; old entries stay untouched.")
             v1, v2 = st.columns(2)
             entry_start = v1.date_input("Entry start (effective date) *", key="ef_entry_start")
@@ -1981,6 +2217,7 @@ if pg == "emp":
                 new_vals = {"name": name, "full_name": full_name.strip(), "job_title": job_title.strip(),
                             "email": email.strip(),
                             "team": team_val, "join_date": join.isoformat(),
+                            "payment_method": pay_method,
                             "entry_start": es, "entry_end": ee, "change_reason": change_reason,
                             "package_type": pkg,
                             "basic_monthly": basic, "hourly_rate": hr, "hours_per_day": hpd,
@@ -2661,6 +2898,23 @@ elif pg == "calc":
                     if zero_att:
                         st.warning("No attendance found for: " + ", ".join(zero_att)
                                    + " — import attendance first if that's unexpected.")
+                                            # v3.3.2 error-proof check: expected workdays with no punch at all.
+                    # Catches missing punches (forgot to clock / export pulled early)
+                    # BEFORE they silently become a carried shortfall.
+                    for s, p in zip(summaries, payloads):
+                        ver_chk = get_employee_version(emp, s["employee"],
+                                                       int(s["year"]), int(s["month"]))
+                        if ver_chk is None:
+                            continue
+                        miss = absent_workdays(ver_chk, int(s["year"]), int(s["month"]))
+                        if miss:
+                            hrs = sum(h for _, h in miss)
+                            days = ", ".join(f"{d} ({h:g}h)" for d, h in miss)
+                            st.warning(
+                                f"⚠️ {s['employee']}: {len(miss)} expected workday(s) with NO punch — "
+                                f"{days}. Total {hrs:g}h. If they actually worked, fix it in "
+                                f"Attendance → 🔧 Update Records and re-run; otherwise this "
+                                f"becomes a carried shortfall.")
                     if any("NOT RECORDED" in p["sales_source"] for p in payloads):
                         missing_m = sorted({p["sales_month_used"] for p in payloads
                                             if "NOT RECORDED" in p["sales_source"]})
@@ -2771,6 +3025,15 @@ elif pg == "calc":
         except Exception as ex:
             st.error(f"Calculation failed: {ex}")
             st.stop()
+                # v3.3.2 error-proof check: expected workdays with no punch at all.
+        _miss = absent_workdays(e, y, m)
+        if _miss:
+            st.warning("⚠️ Expected workday(s) with no punch: "
+                       + ", ".join(f"{d} ({h:g}h)" for d, h in _miss)
+                       + " — verify these are real absences, not missing punches. "
+                         "If they worked, fix it in Attendance → 🔧 Update Records, "
+                         "then re-run this calculation.")
+
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Expected hours", summary["expected_hours"])
         k2.metric("Actual rounded hours", summary["actual_hours"])
@@ -2945,7 +3208,6 @@ elif pg == "audit":
 
     with st.expander("Flat ledger table"):
         show_df(view)
-
     st.markdown("### Grok proof pack (attendance + human + ledger)")
     proof_aud = build_grok_proof_pack(audit_payloads, view.to_dict("records"), int(yr), int(mo))
     st.download_button("⬇ Download full proof pack",
@@ -3257,6 +3519,108 @@ elif pg == "sum":
         show_df(view)
         st.download_button("⬇ Download full summary (CSV)", summ.to_csv(index=False).encode("utf-8-sig"),
                            "monthly_summary_all.csv", mime="text/csv")
+
+        st.divider()
+        st.markdown("**💵 Payment method summary (net pay by how staff are paid)**")
+        emp_pm = load_df("employees", EMP_COLS)
+        _latest_pm = emp_pm.sort_values("entry_start").drop_duplicates("name", keep="last")
+        pm_map = {str(r["name"]): (str(r.get("payment_method", "")).strip() or "Unspecified")
+                  for _, r in _latest_pm.iterrows()}
+        pay_view = view.copy()
+        pay_view["payment_method"] = pay_view["employee"].map(pm_map).fillna("Unspecified")
+        pay_view["payment_method"] = pay_view["payment_method"].replace("", "Unspecified")
+        grp = (pay_view.groupby("payment_method")["total_after_mpf"]
+               .agg(["count", "sum"]).round(2).reset_index())
+        grp.columns = ["Payment method", "Employees", "Total net (HKD)"]
+        show_df(grp)
+        for _, gr in grp.iterrows():
+            names = sorted(pay_view.loc[pay_view["payment_method"] == gr["Payment method"],
+                                        "employee"].tolist())
+            st.caption(f"{gr['Payment method']}: {', '.join(names)}")
+        st.markdown("**☁️ Google Sheets sync — read online from any device**")
+        if not HAS_GSHEET:
+            st.warning("gspread not installed — on the laptop run:  pip install gspread google-auth")
+        else:
+            st.caption("One-time setup: (1) Google Cloud console → create a service account, enable the "
+                       "Google Sheets API, download its JSON key. (2) Create your Google Sheet → Share → add "
+                       "the service account's client_email as **Editor**. (3) Paste the sheet URL and the "
+                       "JSON below once — both are stored only on this machine.")
+            gcfg = load_gsheets_config()
+            if "gs_url" in st.session_state:
+                g_url = st.text_input("Google Sheet URL or ID", key="gs_url")
+            else:
+                g_url = st.text_input("Google Sheet URL or ID", value=gcfg["spreadsheet_url"], key="gs_url")
+            g_sa = st.text_area("Service-account JSON (paste once)",
+                                height=110, key="gs_sa",
+                                placeholder='{"type": "service_account", "project_id": ...}')
+            sb1, sb2, sb3 = st.columns(3)
+            if sb1.button("Save Google Sheets settings"):
+                save_gsheets_config(g_url)
+                if g_sa.strip():
+                    with open(os.path.join(DATA_DIR, "service_account.json"), "w") as f:
+                        f.write(g_sa.strip())
+                flash("Google Sheets settings saved.")
+                st.rerun()
+            emp_for_human = load_df("employees", EMP_COLS)
+            human_txt = ""
+            if not view.empty:
+                lp = _ledger_payloads(view, emp_for_human)
+                human_txt = format_team_human_summaries(lp, view.to_dict("records"))
+            if sb2.button("☁️ Sync summary table", disabled=view.empty):
+                try:
+                    n = sync_summary_to_gsheet(summ.sort_values(["year", "month", "employee"]))
+                    flash(f"Synced {n} ledger row(s) to the 'Monthly Summary' tab.")
+                except Exception as ex:
+                    st.error(f"Sync failed: {ex}")
+            if sb3.button("☁️ Sync human block", disabled=not human_txt):
+                try:
+                    n = sync_human_to_gsheet(human_txt)
+                    flash(f"Synced the human-readable block ({n} chars) to the 'Human Summary' tab.")
+                except Exception as ex:
+                    st.error(f"Sync failed: {ex}")
+
+        st.divider()
+        st.markdown("**🗂 Export HTML report — read on your phone, no accounts needed**")
+        st.caption("Writes one styled file payroll_YYYY-MM.html (summary table + the human-readable block) "
+                   "into a folder the laptop already syncs — Google Drive / OneDrive / iCloud. The sync client "
+                   "uploads it automatically; open it in any phone browser, or forward it via WhatsApp / email. "
+                   "The download button gives the same file to paste into any online HTML viewer.")
+        hcfg = load_html_export_config()
+        if "html_folder" in st.session_state:
+            folder = st.text_input("Output folder (absolute path)", key="html_folder")
+        else:
+            folder = st.text_input("Output folder (absolute path)", value=hcfg["folder"], key="html_folder")
+        if view.empty:
+            st.info("Nothing in the current filter — pick a month above.")
+        else:
+            _ym_pairs = sorted({(int(r.year), int(r.month)) for r in view.itertuples()})
+            _yy, _mm2 = _ym_pairs[0]
+            if len(_ym_pairs) > 1:
+                st.caption("Filter spans several months — exporting the first one; narrow Year/Month above "
+                           "to choose a specific month.")
+            _lp = _ledger_payloads(view, load_df("employees", EMP_COLS))
+            html_txt = build_html_report(view.to_dict("records"), _lp, _yy, _mm2)
+            hb1, hb2, hb3 = st.columns([2, 1, 1])
+            if hb1.button("Save folder setting"):
+                save_html_export_config(folder)
+                flash("HTML export folder saved.")
+                st.rerun()
+            hb2.download_button("⬇ Download HTML", html_txt.encode("utf-8"),
+                                f"payroll_{_yy}-{_mm2:02d}.html", mime="text/html",
+                                key="html_dl_btn")
+            if hb3.button("🗂 Export to folder", type="primary"):
+                if not folder.strip():
+                    st.error("Set the output folder first.")
+                elif not os.path.isdir(folder.strip()):
+                    st.error(f"Folder not found: {folder.strip()}")
+                else:
+                    try:
+                        _path = export_html_report(_yy, _mm2, folder.strip())
+                        if _path:
+                            flash(f"HTML report written: {_path}")
+                            st.rerun()
+                    except Exception as ex:
+                        st.error(f"Export failed: {ex}")
 
         st.divider()
         st.markdown("**Set month status (Month_Log style)** — the status column also shows in the table above.")
